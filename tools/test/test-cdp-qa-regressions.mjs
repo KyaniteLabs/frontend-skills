@@ -140,6 +140,12 @@ check(/component-level/.test(ev("dark-component-broken.html", "themeVariants")),
     check(clipped.ev && clipped.code === 0 && clipped.ev.verdict === "SHIP" && clipped.ev.probes.textCollision.status === "pass", `text-collision-clipped-ok.html SHIPs (exit ${clipped.code}; ${clipped.ev ? clipped.ev.holdReasons.join(", ") : clipped.stderr.slice(0, 160)})`);
   }
 
+  // aside.dial-panel vertical model-size list must not false-positive axisTicks
+  {
+    const panel = await run(fx("axis-ticks-panel-ok.html"));
+    check(panel.ev && panel.code === 0 && panel.ev.verdict === "SHIP" && panel.ev.probes.axisTicks.status === "n/a", `axis-ticks-panel-ok.html SHIPs with axisTicks n/a (exit ${panel.code}; ${panel.ev ? panel.ev.probes.axisTicks.status + ": " + panel.ev.probes.axisTicks.evidence : panel.stderr.slice(0, 160)})`);
+  }
+
   for (const o of outs) rmSync(o, { recursive: true, force: true });
 if (failed) { console.error(`${failed} check(s) failed`); process.exit(1); }
 console.log("cdp-qa regression pairs passed");
