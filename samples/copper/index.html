@@ -91,7 +91,7 @@ h2{font-family:var(--disp);font-weight:700;font-size:clamp(2.1rem,1.4rem + 3vw,3
 @media(max-width:760px){.steps{grid-template-columns:1fr}.steps .step{grid-column:auto;grid-row:auto}}
 /* skills — IRREGULAR TESSELLATED BENTO (varied cell sizes): hero, wide, standard, tall spans */
 .skills-g{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:3rem;grid-auto-flow:dense}
-.sk{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:1.2rem;grid-column:span 2;min-height:9.5rem;display:flex;flex-direction:column;gap:.4rem;transition:border-color .16s,transform .16s}.sk:nth-child(4n+1){min-height:11rem}.sk:nth-child(4n+3){min-height:8rem}.sk.s3{min-height:10.5rem}.sk.s3:nth-of-type(2){min-height:8.5rem}.sk.s3:nth-of-type(4){min-height:12rem}
+.sk{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:1.2rem;grid-column:span 2;min-height:9.5rem;display:flex;flex-direction:column;gap:.4rem;transition:border-color .16s,transform .16s}.sk:nth-child(4n+1){min-height:11.5rem}.sk:nth-child(4n+3){min-height:7.8rem}.sk:nth-child(4n){min-height:12.8rem}.sk.s3{min-height:10.5rem}.sk.s3:nth-of-type(2){min-height:8.5rem}.sk.s3:nth-of-type(4){min-height:12rem}
 .sk:hover{border-color:var(--verd);transform:translateY(-2px)}
 /* iridescent feature border for lead / gate cells */
 .sk.feat{border:1px solid transparent;background:linear-gradient(var(--s1),var(--s1)) padding-box,linear-gradient(120deg,var(--copper),var(--verd)) border-box}
@@ -154,25 +154,32 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   <div class="skills-g">
     <!-- 00 — lead hero: span 4, tall (2 rows), iridescent border -->
     <div class="sk feat s4 tall"><div class="n">00</div><h3>design-system-interview</h3><p>Grills you into a committed system + tokens before a line of code.</p></div>
-    <!-- 01 — span 2 -->
+    <!-- 01 & 02 — stack beside 00 -->
     <div class="sk s2"><div class="n">01</div><h3>tasteroll</h3><p>Roll a seeded, constrained design direction inside contrast &amp; craft rails.</p></div>
-    <!-- 02 — span 2; fills the tall row next to 00 -->
     <div class="sk s2"><div class="n">02</div><h3>improve-existing-website</h3><p>Audit a site, infer its intended system, and make it true.</p></div>
-    <div class="sk s2"><div class="n">03</div><h3>color-system</h3><p>OKLCH palettes that pass contrast.</p></div>
-    <div class="sk s2"><div class="n">04</div><h3>web-typography</h3><p>Scale, measure, rhythm, font loading.</p></div>
-    <div class="sk s2"><div class="n">05</div><h3>spacing-system</h3><p>One --space-* scale; section rhythm.</p></div>
+    <!-- row 3: 3 + 3 -->
+    <div class="sk s3"><div class="n">03</div><h3>color-system</h3><p>OKLCH palettes that pass contrast.</p></div>
+    <div class="sk s3"><div class="n">04</div><h3>web-typography</h3><p>Scale, measure, rhythm, font loading.</p></div>
+    <!-- row 4: 4 + 2 -->
+    <div class="sk s4"><div class="n">05</div><h3>spacing-system</h3><p>One --space-* scale; section rhythm and concentric padding.</p></div>
     <div class="sk s2"><div class="n">06</div><h3>theming</h3><p>Light + dark + high-contrast from one token set.</p></div>
+    <!-- row 5: 2 + 4 -->
     <div class="sk s2"><div class="n">07</div><h3>responsive-layout</h3><p>Survives any width.</p></div>
-    <div class="sk s2"><div class="n">08</div><h3>component-states</h3><p>Every interactive state + ARIA.</p></div>
-    <div class="sk s3"><div class="n">09</div><h3>form-ux</h3><p>Forms people actually finish.</p></div>
-    <div class="sk s3"><div class="n">10</div><h3>empty-states</h3><p>Empty / loading / error, handled.</p></div>
-    <div class="sk feat s4"><div class="n">11</div><h3>micro-motion</h3><p>Motion confirms origin and state without taking over.</p></div>
-    <div class="sk s2"><div class="n">12</div><h3>data-viz</h3><p>Honest, Tufte-informed charts &amp; vernier telemetry.</p></div>
+    <div class="sk s4"><div class="n">08</div><h3>component-states</h3><p>Every interactive state + ARIA, focus, and loading coverage.</p></div>
+    <!-- rows 6–7: tall 2 + stacked 4 + 4 -->
+    <div class="sk s2 tall"><div class="n">09</div><h3>form-ux</h3><p>Forms people actually finish — labels, errors, mobile keyboards.</p></div>
+    <div class="sk feat s4"><div class="n">10</div><h3>empty-states</h3><p>Empty / loading / error, handled with layout stability.</p></div>
+    <div class="sk s4"><div class="n">11</div><h3>micro-motion</h3><p>Motion confirms origin and state without taking over.</p></div>
+    <!-- row 8: 3 + 3 -->
+    <div class="sk s3"><div class="n">12</div><h3>data-viz</h3><p>Honest, Tufte-informed charts &amp; vernier telemetry.</p></div>
     <div class="sk s3"><div class="n">13</div><h3>art-direction</h3><p>Imagery, illustration, iconography as committed decisions.</p></div>
-    <div class="sk s3"><div class="n">14</div><h3>a11y-pass</h3><p>Runnable WCAG 2.2 AA audit.</p></div>
+    <!-- row 9: 4 + 2 -->
+    <div class="sk s4"><div class="n">14</div><h3>a11y-pass</h3><p>Runnable WCAG 2.2 AA audit across contrast, focus, and targets.</p></div>
     <div class="sk s2"><div class="n">15</div><h3>cognitive-a11y</h3><p>ADHD · autism · dyslexia · neurodivergence.</p></div>
-    <div class="sk s2"><div class="n">16</div><h3>i18n-ready</h3><p>Multilingual-resilient UI; EN/ES first-class.</p></div>
-    <div class="sk s2"><div class="n">17</div><h3>deslop-ui</h3><p>Strip 2024 &amp; 2026 AI tells without flattening craft.</p></div>
+    <!-- row 10: 3 + 3 -->
+    <div class="sk s3"><div class="n">16</div><h3>i18n-ready</h3><p>Multilingual-resilient UI; EN/ES first-class.</p></div>
+    <div class="sk s3"><div class="n">17</div><h3>deslop-ui</h3><p>Strip 2024 &amp; 2026 AI tells without flattening craft.</p></div>
+    <!-- row 11: 2 + 4 gate -->
     <div class="sk s2"><div class="n">18</div><h3>humanize-copy</h3><p>Remove the LLM accent and dev-artifact leaks.</p></div>
     <div class="sk feat s4"><div class="n">19</div><h3>tastecheck-pass</h3><p>The ship gate: every self-check, run + reported.</p></div>
   </div>
