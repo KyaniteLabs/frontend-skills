@@ -981,7 +981,9 @@ function pagePopoverOverlap(H) {
    monotonic in position and proportionally (linearly, or log-) spaced. */
 function pageAxisTicks(H) {
   const { all, visible, sel, rectOf } = H;
-  const AXISY = /(^|[\s_-])(axis|axes|ticks?|scale|ruler|gauge|track|meter|vernier|dial)(?=[\s_-]|$)/i;
+  const AXISY = /(^|[\s_-])(axis|axes|ticks?|scale|ruler|gauge|track|meter|vernier)(?=[\s_-]|$)/i;
+  const PANEL = /(^|[\s_-])(panel|sidebar|drawer|menu|list|card|dialog|modal)(?=[\s_-]|$)/i;
+  const LAYOUT_TAG = /^(ASIDE|NAV|SECTION|MAIN|UL|OL|TABLE|FORM)$/i;
   const num = (t) => {
     const m = /^\s*([$€£]?\s*)([-+−]?\d{1,3}(?:[,   ]\d{3})+(?:\.\d+)?|[-+−]?\d+(?:\.\d+)?)\s*(%|[a-zA-Z]{0,3}|°)?\s*$/.exec(t);
     if (!m) return null;
@@ -990,10 +992,12 @@ function pageAxisTicks(H) {
   };
   const containerOf = (el) => {
     for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-      // Only containers that SAY they are a scale count; a bare <svg> row of numbers is more
-      // often bar value labels than an axis, and those are legitimately non-proportional.
-      const id = `${typeof p.className === "string" ? p.className : (p.className && p.className.baseVal) || ""} ${p.id} ${p.getAttribute("role") || ""} ${p.getAttribute("aria-label") || ""} ${p.hasAttribute("data-axis") ? "axis" : ""}`;
-      if (AXISY.test(id) || p.matches('[role="meter"],[role="slider"],[role="progressbar"]')) return p;
+      // Only containers that SAY they are a scale count; layout panels/lists (e.g. aside.dial-panel
+      // holding a vertical model-size list) are skipped unless explicitly marked as an axis/meter.
+      if (p.hasAttribute("data-axis") || p.matches('[role="meter"],[role="slider"],[role="progressbar"]')) return p;
+      const id = `${typeof p.className === "string" ? p.className : (p.className && p.className.baseVal) || ""} ${p.id} ${p.getAttribute("role") || ""} ${p.getAttribute("aria-label") || ""}`;
+      if (LAYOUT_TAG.test(p.tagName) || PANEL.test(id)) continue;
+      if (AXISY.test(id)) return p;
     }
     return null;
   };

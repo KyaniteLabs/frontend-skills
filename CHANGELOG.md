@@ -3,6 +3,12 @@
 All notable changes to the tastecheck skill pack. Format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow semver.
 
+## [2.0.1] - 2026-12-03
+
+### Fixed
+- `cdp-qa.mjs`: narrowed `pageAxisTicks` container matching so vertical model-size/catalog lists inside layout panels (e.g. `aside.dial-panel`) are not misclassified as numeric axes unless explicitly annotated (`data-axis` or ARIA meter/slider/progressbar).
+- Added `axis-ticks-panel-ok.html` regression fixture and synced vendored Hermes CLI.
+
 ## [2.0.0] — 2026-12-03
 
 This release follows a full audit of the Hermes plugin, the eval pipeline, the QA runner and the docs (68 findings).

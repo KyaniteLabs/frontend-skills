@@ -1,6 +1,6 @@
 {
   "name": "@kyanitelabs/tastecheck",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Frontend taste and ship-gate toolkit for AI coding agents and frontend engineers who want evidence-backed UI quality.",
   "keywords": [
     "tastecheck",
