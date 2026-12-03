@@ -129,12 +129,32 @@ def fake_cli(plugin, tmp_path):
 
     def make(body: str, **config):
         script = tmp_path / f"fake_cli_{len(list(tmp_path.glob('fake_cli_*')))}.py"
-        script.write_text("import json, os, sys, time, subprocess\n" + body, encoding="utf-8")
+        script.write_text("import json, os, sys, time, subprocess\n" + EVIDENCE_HELPER + body, encoding="utf-8")
         plugin._ctx = FakeCtx({"tastecheck_command": f"{sys.executable} {script}", **config})
         return script
 
     return make
 
+
+# Every fake CLI gets ``evidence(target, verdict="SHIP", reasons=None, probes=None)``:
+# a document in the CLI's closed evidence schema (all 13 named probe rows), also
+# written to the run's out dir as evidence.json the way cdp-qa.mjs does.
+EVIDENCE_HELPER = """
+PROBE_ROWS = [("coldLoad", True), ("consoleCold", True), ("keyboard", True), ("reflow320", True),
+              ("zoom400", True), ("tapTargets", True), ("contrast", True), ("reducedMotion", False),
+              ("themeVariants", False), ("resources", True), ("leaks", True), ("templateSlop", True),
+              ("shadowIframes", False)]
+def evidence(target, verdict="SHIP", reasons=None, probes=None, write=True):
+    rows = {n: {"status": "pass", "evidence": "ok"} for n, _ in PROBE_ROWS}
+    rows.update(probes or {})
+    if reasons is None:
+        reasons = [] if verdict == "SHIP" else ["x failed"]
+    ev = {"verdict": verdict, "holdReasons": reasons, "target": target, "probes": rows}
+    if write and len(sys.argv) > 3 and os.path.isdir(sys.argv[3]):
+        with open(os.path.join(sys.argv[3], "evidence.json"), "w") as f:
+            json.dump(ev, f)
+    return ev
+"""
 
 # A stand-in CLI that behaves like the real one over HTTP: fetches the target (and the
 # href/src references in it) from the loopback server, then prints evidence for it.
@@ -151,7 +171,7 @@ if tgt.startswith("http://127.0.0.1"):
         except Exception:
             pass
 {extra}
-print(json.dumps({{"verdict": VERDICT, "holdReasons": [] if VERDICT == "SHIP" else ["x"], "target": tgt}}))
+print(json.dumps(evidence(tgt, VERDICT)))
 sys.exit(0 if VERDICT == "SHIP" else 1)
 """
 

@@ -60,17 +60,23 @@ table, .tabular { font-variant-numeric: tabular-nums; }
 .prose { font-variant-numeric: oldstyle-nums; }
 /* Proper small caps (not CSS-faked) */
 .label { font-variant-caps: small-caps; }
-/* Fractions, ordinals, slashed zero */
-.recipe { font-variant-numeric: diagonal-fractions; }
-.code   { font-feature-settings: "zero" 1; }   /* slashed zero, when no standard prop */
+/* Fractions, ordinals, and standard slashed zero */
+.recipe    { font-variant-numeric: diagonal-fractions; }
+.code      { font-variant-numeric: slashed-zero; }
+/* Live telemetry / gauges / vernier readouts: fixed width, uniform cap height, clear zero */
+.telemetry { font-variant-numeric: tabular-nums lining-nums slashed-zero; }
+.telemetry .unit { margin-inline-start: 0.18em; } /* thin-space unit kerning (or U+202F) */
 /* Ligatures (usually on by default; control if needed) */
-.headline { font-variant-ligatures: common-ligatures discretionary-ligatures; }
+.headline  { font-variant-ligatures: common-ligatures discretionary-ligatures; }
 ```
 
 - **Kerning** is on by default; `font-kerning: normal` to be explicit.
+- **Numeric & telemetry craft:** live counters, prices, and vernier scales must use
+  `tabular-nums lining-nums` (plus `slashed-zero` for IDs/channels), right-aligned decimal
+  columns so values never jump horizontally during updates, and thin-space unit kerning
+  (`42.5 ms` via `\u202F` or `margin-inline-start: 0.18em` on `<span class="unit">`).
 - Use **`font-feature-settings`** only for features lacking a `font-variant-*`
-  equivalent (e.g. stylistic sets `"ss01"`, slashed zero `"zero"`), because it
-  overrides rather than composes.
+  equivalent (e.g. stylistic sets `"ss01"`), because it overrides rather than composes.
 
 ## Tracking (letter-spacing) — sparingly and intentionally
 

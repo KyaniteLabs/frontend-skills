@@ -6,9 +6,13 @@ on:
     branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   plugin:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -78,6 +82,7 @@ jobs:
         working-directory: plugins/tastecheck-hermes/desktop
   structural:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -85,14 +90,18 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run preflight:structural
-      - run: npm run test:tasteroll
+      - name: No known-vulnerable dependencies (lockfile)
+        run: npm audit --audit-level=high
+      # test:structural already runs preflight:structural and test:tasteroll; it also runs the
+      # packed-tarball round trip (test:package), strict schema compile, eval fail-closed tests
+      # and the Lean policy-vector conformance test (pure Node, no Lean toolchain needed).
       - run: npm run test:structural
       - run: npm run calibrate:check
       - name: Validate landing HTML (rules in .htmlvalidate.json; samples are scored design artifacts)
         run: npx --yes html-validate@9.7.1 index.html tasteroll.html
   oracle:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -106,14 +115,20 @@ jobs:
       - run: npm run test:oracle
       - run: npm run test:request-guard
       - run: npm run test:egress-proxy
+      # includes the cdp-qa regression pairs (Sol contrast fixtures + Gyro geometry/leak fixtures)
       - run: npm run test:cdp-qa
+        env:
+          CI: "true"
       - run: npm run test:profile
+        env:
+          CI: "true"
       - run: npm run calibrate:taste:check
         env:
           CI: "true"
       - run: npm run test:dogfood
   entry-point-contract:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -141,3 +156,34 @@ jobs:
       - run: npm ci
       - run: uv run --no-project --python 3.11 python tools/quality/fail_closed_check.py --self-test
       - run: uv run --no-project --python 3.11 python tools/quality/fail_closed_check.py --discover .
+  formal:
+    # Lean 4 proofs of the gate/colour/geometry/eval laws (verification/lean). Maintainer and
+    # CI only: the npm tarball never ships the proof workspace and runtime never needs Lean.
+    # verify.sh builds with zero warnings, scans for sorry/unsafe escapes, audits axioms,
+    # checks the exported policy vectors are fresh, then runs the JS conformance test.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lean toolchain cache (keyed by OS, lean-toolchain and lake-manifest)
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.elan
+            verification/lean/.lake
+          key: lean-${{ runner.os }}-${{ hashFiles('verification/lean/lean-toolchain', 'verification/lean/lake-manifest.json') }}
+      - name: Install elan (toolchain pinned by verification/lean/lean-toolchain)
+        run: |
+          set -eu
+          if [ ! -x "$HOME/.elan/bin/lake" ]; then
+            curl -fsSL -o "$RUNNER_TEMP/elan-init.sh" https://raw.githubusercontent.com/leanprover/elan/v4.1.2/elan-init.sh
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none --no-modify-path
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: verify:formal (lake build, escape scan, axiom audit, vector freshness, JS conformance)
+        run: npm run verify:formal

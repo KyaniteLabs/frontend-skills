@@ -51,19 +51,22 @@ export const CSS_LIKE_EXEMPT = new Set([
   "font-synthesis", "unicode-range", "size-adjust", "ascent-override", "descent-override",
   "line-gap-override", "text-box-trim", "text-box-edge", "hanging-punctuation",
   "initial-letter", "line-clamp", "text-step-2",
-  // Example utility classes used to illustrate anti-patterns.
-  "bg-indigo-500", "rounded-full", "rounded-xl", "shadow-lg", "text-base", "min-h-screen",
+  // Example utility classes & v2.0 CSS/SVG/elevation keywords.
+  "bg-indigo-500", "rounded-full", "rounded-xl", "shadow-lg", "shadow-2xl", "text-base", "min-h-screen",
+  "stroke-width", "stroke-linecap", "stroke-linejoin", "slashed-zero",
+  "flat-hairline", "layered-shadow", "tactile-recessed", "architectural-ruled",
+  "dev-note", "anchor-name", "position-anchor", "padding-inline-start", "padding-inline-end", "data-theme",
 ]);
 
 export const CANONICAL_TOKEN_PATTERNS = [
-  /^color-(bg|surface-[123]|text|text-muted|border|primary|primary-ink|primary-hover|accent|accent-ink|focus|success|error|warning|info)$/,
+  /^color-(bg|surface-[123]|surface-recessed|text|text-muted|border|border-subtle|border-control|rim-highlight|primary|primary-ink|primary-hover|accent|accent-ink|focus|success|error|warning|info)$/,
   /^(brand|neutral|accent)-\d{2,3}$/,
   /^font-(display|body|mono)$/,
   /^step--?\d$/,
   /^measure$/,
-  /^space-(\d|section)$/,
+  /^space-(\d|0-5|section)$/,
   /^radius-(control|card|pill)$/,
-  /^shadow-(card|float)$/,
+  /^shadow-(card|float|recessed)$/,
   /^dur-(fast|base|slow)$/,
   /^ease-(out|in|in-out)$/,
   /^series-[1-6]$/,

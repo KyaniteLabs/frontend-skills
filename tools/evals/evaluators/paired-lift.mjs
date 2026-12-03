@@ -121,47 +121,84 @@ export function computeLift(baselineScores, upgradedScores) {
  * result shape eligible for a release claim.
  */
 export function synthesizePairedJudgments(packet, judgments, upgradedLabel) {
-  const dimensions = Object.keys(judgments[0]?.candidate_scores?.["A"] ?? {} ).filter((key) => key !== "total");
+  /* P1-15: validate at the API boundary instead of trusting callers. Exactly three
+     judgments; distinct judge ids when ids are present; an identical, complete set of
+     numeric dimensions for both candidates in every judgment, equal to the packet's
+     pinned dimensions when the packet declares them. Missing scores are invalid, never 0.
+     Decisions use exact cross-multiplied sums (no float/rounding at the 0.60 and -0.25
+     thresholds); rounding is presentation only. */
+  const invalid = [];
+  const list = Array.isArray(judgments) ? judgments : [];
+  if (!Array.isArray(judgments)) invalid.push("judgments must be an array");
+  if (upgradedLabel !== "A" && upgradedLabel !== "B") invalid.push("upgraded label must be A or B");
   const baselineLabel = upgradedLabel === "A" ? "B" : "A";
-  const preferenceVotes = { A: 0, B: 0, tie: 0 };
-  const dimensionMeanDeltas = Object.fromEntries(dimensions.map((dimension) => [dimension, 0]));
-  const hardRegressionFlags = [];
-  for (const judgment of judgments) {
-    if (preferenceVotes[judgment.preference] !== undefined) preferenceVotes[judgment.preference]++;
-    for (const dimension of dimensions) {
-      dimensionMeanDeltas[dimension] += (judgment.candidate_scores?.[upgradedLabel]?.[dimension] ?? 0)
-        - (judgment.candidate_scores?.[baselineLabel]?.[dimension] ?? 0);
+  const pinned = Array.isArray(packet?.dimensions) ? packet.dimensions
+    : Array.isArray(packet?.rubric?.dimensions) ? packet.rubric.dimensions
+    : packet?.rubric?.dimensions && typeof packet.rubric.dimensions === "object" ? Object.keys(packet.rubric.dimensions) : null;
+  const dimsOf = (scores) => Object.keys(scores ?? {}).filter((key) => key !== "total").sort();
+  const dimensions = pinned ? [...pinned].sort() : dimsOf(list[0]?.candidate_scores?.A);
+  if (dimensions.length === 0) invalid.push("no scored dimensions");
+  const ids = list.map((judgment) => judgment?.judge_id);
+  if (ids.some((id) => id !== undefined)) {
+    if (ids.some((id) => typeof id !== "string" || !id)) invalid.push("every judgment needs a judge_id when any has one");
+    else if (new Set(ids).size !== ids.length) invalid.push("judge_id values must be distinct");
+  }
+  if (new Set(list).size !== list.length) invalid.push("the same judgment object was supplied more than once");
+  if (packet?.packet_id && list.some((judgment) => judgment?.packet_id !== undefined && judgment.packet_id !== packet.packet_id)) invalid.push("a judgment belongs to a different packet");
+  for (const [index, judgment] of list.entries()) {
+    for (const label of ["A", "B"]) {
+      const scores = judgment?.candidate_scores?.[label];
+      if (JSON.stringify(dimsOf(scores)) !== JSON.stringify(dimensions)) { invalid.push(`judgment ${index}: candidate ${label} dimensions differ from ${dimensions.join(",")}`); continue; }
+      for (const dimension of dimensions) if (!Number.isFinite(scores[dimension])) invalid.push(`judgment ${index}: candidate ${label}.${dimension} is not a finite score`);
     }
-    for (const flag of judgment.regression_flags ?? []) {
+  }
+  const preferenceVotes = { A: 0, B: 0, tie: 0 };
+  const dimensionSums = Object.fromEntries(dimensions.map((dimension) => [dimension, 0]));
+  const hardRegressionFlags = [];
+  for (const judgment of list) {
+    if (preferenceVotes[judgment?.preference] !== undefined) preferenceVotes[judgment.preference]++;
+    for (const dimension of dimensions) {
+      dimensionSums[dimension] += (judgment?.candidate_scores?.[upgradedLabel]?.[dimension] ?? NaN)
+        - (judgment?.candidate_scores?.[baselineLabel]?.[dimension] ?? NaN);
+    }
+    for (const flag of judgment?.regression_flags ?? []) {
       if (flag.candidate === upgradedLabel && ["safety", "accessibility", "contract"].includes(flag.category)) hardRegressionFlags.push(flag);
     }
   }
-  for (const dimension of dimensions) dimensionMeanDeltas[dimension] /= Math.max(judgments.length, 1);
-  const meanDelta = dimensions.reduce((sum, dimension) => sum + dimensionMeanDeltas[dimension], 0) / Math.max(dimensions.length, 1);
-  const preferenceCount = preferenceVotes[upgradedLabel];
-  const mandatoryRegressions = Object.entries(dimensionMeanDeltas)
-    .filter(([, delta]) => delta < -0.25)
-    .map(([dimension, delta]) => ({ dimension, mean_delta: Number(delta.toFixed(4)) }));
-  const meetsLift = meanDelta >= 0.60;
+  const n = list.length;
+  const nDims = dimensions.length;
+  const totalDelta = dimensions.reduce((sum, dimension) => sum + dimensionSums[dimension], 0);
+  const meanDelta = totalDelta / Math.max(n * nDims, 1);
+  const preferenceCount = preferenceVotes[upgradedLabel] ?? 0;
+  // mean per-dimension delta < -0.25  <=>  4 * sum < -n
+  const mandatoryRegressions = dimensions
+    .filter((dimension) => 4 * dimensionSums[dimension] < -n)
+    .map((dimension) => ({ dimension, mean_delta: Number((dimensionSums[dimension] / Math.max(n, 1)).toFixed(4)) }));
+  // mean delta >= 0.60  <=>  5 * total >= 3 * n * dims   (exact for integer scores)
+  const meetsLift = Number.isFinite(totalDelta) && 5 * totalDelta >= 3 * n * nDims;
   const meetsPreference = preferenceCount >= 2;
   const noMandatoryRegression = mandatoryRegressions.length === 0;
   const noHardRegression = hardRegressionFlags.length === 0;
-  const improved = judgments.length === 3 && meetsLift && meetsPreference && noMandatoryRegression && noHardRegression;
+  if (n !== 3) invalid.push(`exactly three judgments are required (got ${n})`);
+  const valid = invalid.length === 0;
+  const improved = valid && meetsLift && meetsPreference && noMandatoryRegression && noHardRegression;
   return {
     schema_version: 1,
     evaluator: "paired-lift",
     release_eligible: improved,
     upgraded_label: upgradedLabel,
     baseline_label: baselineLabel,
-    judgment_count: judgments.length,
+    judgment_count: n,
     preference_votes: preferenceVotes,
     upgraded_preference_count: preferenceCount,
-    dimension_mean_deltas: Object.fromEntries(Object.entries(dimensionMeanDeltas).map(([key, value]) => [key, Number(value.toFixed(4))])),
+    dimension_mean_deltas: Object.fromEntries(dimensions.map((key) => [key, Number((dimensionSums[key] / Math.max(n, 1)).toFixed(4))])),
     mean_delta: Number(meanDelta.toFixed(4)),
     mandatory_dimension_regressions: mandatoryRegressions,
     hard_regression_flags: hardRegressionFlags,
     thresholds: { mean_delta: 0.60, upgraded_preference_count: 2, mandatory_dimension_floor: -0.25 },
-    verdict: improved ? "improved" : (!noMandatoryRegression || !noHardRegression) ? "regressed" : "no_material_lift",
+    ...(valid ? {} : { validation_errors: invalid }),
+    verdict: !valid && n === 3 && invalid.every((e) => !/exactly three/.test(e)) ? "invalid"
+      : improved ? "improved" : (!noMandatoryRegression || !noHardRegression) ? "regressed" : "no_material_lift",
   };
 }
 

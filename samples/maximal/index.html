@@ -18,8 +18,8 @@
 <meta name="twitter:description" content="Riot / Maximal: a loud, color-blocked, kinetic tastecheck sample — a display word bleeding into a magenta block, a rotated sticker-wall collage, multi-accent on dark.">
 <meta name="twitter:image" content="https://kyanitelabs.github.io/tastecheck/docs/hero/eight-systems.png">
 <style>
-@font-face{font-family:"Bricolage";src:url("fonts/bricolage-800.woff2") format("woff2");font-weight:800;font-display:block}
-@font-face{font-family:"Bricolage";src:url("fonts/bricolage-700.woff2") format("woff2");font-weight:700;font-display:block}
+@font-face{font-family:"Bricolage";src:url("fonts/bricolage-800.woff2") format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:"Bricolage";src:url("fonts/bricolage-700.woff2") format("woff2");font-weight:700;font-display:swap}
 @font-face{font-family:"Hanken";src:url("fonts/hanken-400.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Hanken";src:url("fonts/hanken-600.woff2") format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:"Hanken";src:url("fonts/hanken-800.woff2") format("woff2");font-weight:800;font-display:swap}
@@ -30,8 +30,8 @@
   --disp:"Bricolage",-apple-system,system-ui,sans-serif; --body:"Hanken",system-ui,sans-serif; --mono:ui-monospace,Menlo,monospace;
 }
 *{box-sizing:border-box;margin:0}
-html{scroll-behavior:smooth;overflow-x:hidden}
-body{background:var(--bg) url("grain.png");color:var(--text);font-family:var(--body);line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+html{scroll-behavior:smooth;overflow-x:clip}
+body{background:var(--bg) url("grain.png");color:var(--text);font-family:var(--body);line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:clip}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
 .skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:99;background:var(--yellow);color:var(--ink-on-bright);padding:.6em 1em;border-radius:8px;font-weight:700}
@@ -98,7 +98,7 @@ h2{font-family:var(--disp);font-weight:800;font-size:clamp(2.1rem,1.4rem + 3.2vw
 .step:nth-child(2) .q{color:var(--text);border-left-color:var(--mint)}
 @media(max-width:760px){.steps{grid-template-columns:1fr}.steps .step{grid-column:auto}}
 /* skills — LOUD COLOR-BLOCK WALL: 12-col asymmetric, row-spanning hero tiles */
-.skills-g{display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:minmax(140px,auto);gap:10px;margin-top:3rem}
+.skills-g{list-style:none;padding:0;display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:minmax(140px,auto);gap:10px;margin-top:3rem}
 /* All tiles are saturated color blocks — rotate through palette, varied ink */
 .sk{border-radius:16px;padding:1.2rem 1.35rem;display:flex;flex-direction:column;justify-content:flex-end;border:0;position:relative;overflow:hidden;transition:transform .18s cubic-bezier(.16,1,.3,1),box-shadow .18s}
 .sk:hover{transform:translateY(-5px) rotate(0deg);box-shadow:6px 6px 0 rgba(0,0,0,.45)}
@@ -167,12 +167,14 @@ h2{font-family:var(--disp);font-weight:800;font-size:clamp(2.1rem,1.4rem + 3.2vw
 .sk:nth-child(17){grid-column:span 3}
 /* tile 17: small — 3 cols */
 .sk:nth-child(18){grid-column:span 3}
-/* tile 18: full-width anchor — 12 cols, tall */
-.sk:nth-child(19){grid-column:span 12;min-height:180px}
-.sk:nth-child(19) .n{font-size:9rem;opacity:.18}
-.sk:nth-child(19) h3{font-size:2rem}
-.sk:nth-child(19) p{font-size:1rem;max-width:52ch}
-@media(max-width:880px){.skills-g{grid-template-columns:repeat(6,1fr);grid-auto-rows:minmax(120px,auto)}.skills-g .sk{grid-column:span 3!important;grid-row:auto!important}.skills-g .sk .n{font-size:3rem!important}.skills-g .sk h3{font-size:1.05rem!important}.skills-g .sk p{font-size:.82rem!important}.skills-g .sk:nth-child(19){grid-column:span 6!important;min-height:140px!important}}
+/* tile 18: small — 3 cols */
+.sk:nth-child(19){grid-column:span 3}
+/* tile 19: full-width anchor — 12 cols, tall */
+.sk:nth-child(20){grid-column:span 12;min-height:180px}
+.sk:nth-child(20) .n{font-size:9rem;opacity:.18}
+.sk:nth-child(20) h3{font-size:2rem}
+.sk:nth-child(20) p{font-size:1rem;max-width:52ch}
+@media(max-width:880px){.skills-g{grid-template-columns:repeat(6,1fr);grid-auto-rows:minmax(120px,auto)}.skills-g .sk{grid-column:span 3!important;grid-row:auto!important}.skills-g .sk .n{font-size:3rem!important}.skills-g .sk h3{font-size:1.05rem!important}.skills-g .sk p{font-size:.82rem!important}.skills-g .sk:nth-child(20){grid-column:span 6!important;min-height:140px!important}}
 @media(max-width:520px){.skills-g{grid-template-columns:1fr}.skills-g .sk{grid-column:auto!important;min-height:110px!important}}
 .install-band{background:var(--yellow);color:var(--ink-on-bright)}
 .install-band h2{color:var(--ink-on-bright)}
@@ -182,10 +184,10 @@ h2{font-family:var(--disp);font-weight:800;font-size:clamp(2.1rem,1.4rem + 3.2vw
 footer{border-top:3px solid var(--magenta);padding-block:2.4rem;color:var(--muted)}
 footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:baseline}
 footer b{font-family:var(--disp);color:var(--text)}footer b i{color:var(--magenta);font-style:normal}
-/* reveal — gated behind .js so content is ALWAYS visible without JS */
-.js .rv{opacity:0;transform:translateY(16px)}
-.js .rv.in{opacity:1;transform:none;transition:opacity .55s cubic-bezier(.16,1,.3,1),transform .55s cubic-bezier(.16,1,.3,1)}
-@media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none}.blob{filter:none}*{transition-duration:.01ms!important;animation:none!important}}
+/* progressive reveal — content visible by default; JS marks only offscreen elements */
+.rv{opacity:1;transform:none;transition:opacity .55s cubic-bezier(.16,1,.3,1),transform .55s cubic-bezier(.16,1,.3,1)}
+.rv[data-reveal="pending"]{opacity:0;transform:translateY(16px)}
+@media(prefers-reduced-motion:reduce){.rv[data-reveal="pending"]{opacity:1;transform:none}.blob{filter:none}*{transition-duration:.01ms!important;animation:none!important}}
 @media(prefers-reduced-motion:no-preference){.blob.a{animation:float 14s ease-in-out infinite alternate}.blob.b{animation:float 10s ease-in-out infinite alternate-reverse}}
 @keyframes float{to{transform:translate(-4%,5%) scale(1.06)}}
 </style><style id="tc-nav">
@@ -208,7 +210,7 @@ footer b{font-family:var(--disp);color:var(--text)}footer b i{color:var(--magent
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="tc-bar"><a class="tc-home" href="../../">&#8617; tastecheck</a><nav class="tc-grp tc-samples" aria-label="Design-system samples"><span class="tc-lbl">Samples</span><a href="../copper/">Copper</a><a href="../swiss/">Swiss</a><a href="../maximal/" aria-current="page">Maximal</a><a href="../concrete/">Concrete</a><a href="../clay/">Clay</a><a href="../dispatch/">Dispatch</a><a href="../verge/">Verge</a><a href="../">Gallery</a></nav><div class="tc-pal" role="group" aria-label="Color palette"><span class="tc-lbl">Palette</span><button type="button" data-pal="a" aria-pressed="true" aria-label="Pop palette" title="Pop" style="background:#ff3d8b"></button><button type="button" data-pal="b" aria-pressed="false" aria-label="Dusk palette" title="Dusk" style="background:#ff6a4d"></button><button type="button" data-pal="c" aria-pressed="false" aria-label="Volt palette" title="Volt" style="background:#caff43"></button></div></div>
+<div class="tc-bar"><a class="tc-home" href="../../">&#8617; tastecheck</a><nav class="tc-grp tc-samples" aria-label="Design-system samples"><span class="tc-lbl">Samples</span><a href="../copper/">Copper</a><a href="../swiss/">Swiss</a><a href="../maximal/" aria-current="page">Maximal</a><a href="../concrete/">Concrete</a><a href="../clay/">Clay</a><a href="../dispatch/">Dispatch</a><a href="../verge/">Verge</a><a href="../tasteroll/">Seed</a><a href="../">Gallery</a></nav><div class="tc-pal" role="group" aria-label="Color palette"><span class="tc-lbl">Palette</span><button type="button" data-pal="a" aria-pressed="true" aria-label="Pop palette" title="Pop" style="background:#ff3d8b"></button><button type="button" data-pal="b" aria-pressed="false" aria-label="Dusk palette" title="Dusk" style="background:#ff6a4d"></button><button type="button" data-pal="c" aria-pressed="false" aria-label="Volt palette" title="Volt" style="background:#caff43"></button></div></div>
 <header><div class="wrap nav">
   <span class="brand">taste<i>check</i></span>
   <details><summary aria-label="Menu">Menu ▾</summary>
@@ -222,7 +224,7 @@ footer b{font-family:var(--disp);color:var(--text)}footer b i{color:var(--magent
   <div class="wrap">
     <span class="kick">design intelligence for AI agents</span>
     <h1>Make it <span class="m">yours</span>, not the <span class="y">average</span>.</h1>
-    <p class="lede">Every AI builds the same site. tastecheck interviews you into a real design system first — then 19 skills make sure your agent ships taste, not slop.</p>
+    <p class="lede">Every AI builds the same site. tastecheck interviews you into a real design system first — then 20 skills make sure your agent ships taste, not slop.</p>
     <div class="actions">
       <a class="btn btn-primary" href="https://github.com/KyaniteLabs/tastecheck">Run a taste check →</a>
       <a class="btn btn-ghost" href="#skills">See the skills</a>
@@ -232,48 +234,30 @@ footer b{font-family:var(--disp);color:var(--text)}footer b i{color:var(--magent
 </section>
 
 <section id="skills"><div class="wrap rv">
-  <p class="eyebrow">nineteen skills · zero vibes</p>
+  <p class="eyebrow">twenty skills · zero vibes</p>
   <h2>The whole <span style="color:var(--magenta)">wall</span>.</h2>
   <p class="slede">Every skill is a checkable contract. Together they are the full color-blocked showcase — substance leads.</p>
   <ol class="skills-g">
-    <!-- 00: hero 5×2, magenta, dark ink -->
-    <div class="sk sk-c-mag sk-dark sk-t1"><div class="n">00</div><h3>design-system-interview</h3><p>Grills you into a committed system + tokens before a line of code.</p></div>
-    <!-- 01: tall 4×2, cobalt, light ink -->
-    <div class="sk sk-c-cob sk-light sk-t2"><div class="n">01</div><h3>improve-existing-website</h3><p>Audit a site, infer its intended system, and make it true.</p></div>
-    <!-- 02: small 3×1, yellow, dark ink -->
-    <div class="sk sk-c-yel sk-dark sk-t3"><div class="n">02</div><h3>color-system</h3><p>OKLCH palettes that pass contrast.</p></div>
-    <!-- 03: small 3×1, mint, dark ink -->
-    <div class="sk sk-c-mint sk-dark sk-t4"><div class="n">03</div><h3>web-typography</h3><p>Scale, measure, rhythm, font loading.</p></div>
-    <!-- 04: wide 6×1, yellow, dark ink -->
-    <div class="sk sk-c-yel sk-dark sk-t5"><div class="n">04</div><h3>spacing-system</h3><p>One --space-* scale; section rhythm.</p></div>
-    <!-- 05: small 4×1, deep dark, custom ink -->
-    <div class="sk sk-c-deep sk-t6"><div class="n">05</div><h3>theming</h3><p>Light + dark + high-contrast from one token set.</p></div>
-    <!-- 06: small 5×1, magenta, dark ink -->
-    <div class="sk sk-c-mag sk-dark sk-t1"><div class="n">06</div><h3>responsive-layout</h3><p>Survives any width.</p></div>
-    <!-- 07: small 3×1, cobalt-lite, dark ink -->
-    <div class="sk sk-c-colite sk-dark sk-t2"><div class="n">07</div><h3>component-states</h3><p>Every interactive state + ARIA.</p></div>
-    <!-- 08: super-hero 4×3, mint, dark ink -->
-    <div class="sk sk-c-mint sk-dark sk-t3"><div class="n">08</div><h3>form-ux</h3><p>Forms people actually finish.</p></div>
-    <!-- 09: small 4×1, rose, dark ink -->
-    <div class="sk sk-c-rose sk-dark sk-t4"><div class="n">09</div><h3>empty-states</h3><p>Empty / loading / error, handled.</p></div>
-    <!-- 10: wide hero 8×2, cobalt, light ink -->
-    <div class="sk sk-c-cob sk-light sk-t5"><div class="n">10</div><h3>micro-motion</h3><p>Motion carries intent; decoration never delays the action.</p></div>
-    <!-- 11: small 4×1, yellow, dark ink -->
-    <div class="sk sk-c-yel sk-dark sk-t6"><div class="n">11</div><h3>data-viz</h3><p>Honest, Tufte-informed charts.</p></div>
-    <!-- 12: small 4×1, magenta, dark ink -->
-    <div class="sk sk-c-mag sk-dark sk-t1"><div class="n">12</div><h3>art-direction</h3><p>Imagery, illustration, iconography as committed decisions.</p></div>
-    <!-- 13: medium 5×1, deep dark -->
-    <div class="sk sk-c-deep sk-t2"><div class="n">13</div><h3>a11y-pass</h3><p>Runnable WCAG 2.2 AA audit.</p></div>
-    <!-- 14: small 3×1, cobalt-lite, dark ink -->
-    <div class="sk sk-c-colite sk-dark sk-t3"><div class="n">14</div><h3>cognitive-a11y</h3><p>ADHD · autism · dyslexia · neurodivergence.</p></div>
-    <!-- 15: wide 6×1, lime, dark ink -->
-    <div class="sk sk-c-lime sk-dark sk-t4"><div class="n">15</div><h3>i18n-ready</h3><p>Multilingual-resilient UI; EN/ES first-class.</p></div>
-    <!-- 16: small 3×1, rose, dark ink -->
-    <div class="sk sk-c-rose sk-dark sk-t5"><div class="n">16</div><h3>deslop-ui</h3><p>Strip the AI tells — visual and structural.</p></div>
-    <!-- 17: small 3×1, mint, dark ink -->
-    <div class="sk sk-c-mint sk-dark sk-t6"><div class="n">17</div><h3>humanize-copy</h3><p>Remove the ChatGPT accent from writing.</p></div>
-    <!-- 18: full-width anchor 12×1, yellow, dark ink -->
-    <div class="sk sk-c-yel sk-dark sk-t1"><div class="n">18</div><h3>tastecheck-pass</h3><p>The ship gate: every self-check, run + reported.</p></div>
+    <li class="sk sk-c-mag sk-dark sk-t1"><div class="n">00</div><h3>design-system-interview</h3><p>Grills you into a committed system + tokens before a line of code.</p></li>
+    <li class="sk sk-c-cob sk-light sk-t2"><div class="n">01</div><h3>tasteroll</h3><p>Roll a seeded, constrained design direction inside contrast &amp; craft rails.</p></li>
+    <li class="sk sk-c-yel sk-dark sk-t3"><div class="n">02</div><h3>improve-existing-website</h3><p>Audit a site, infer its intended system, and make it true.</p></li>
+    <li class="sk sk-c-mint sk-dark sk-t4"><div class="n">03</div><h3>color-system</h3><p>OKLCH palettes that pass contrast.</p></li>
+    <li class="sk sk-c-yel sk-dark sk-t5"><div class="n">04</div><h3>web-typography</h3><p>Scale, measure, rhythm, font loading.</p></li>
+    <li class="sk sk-c-deep sk-t6"><div class="n">05</div><h3>spacing-system</h3><p>One --space-* scale; section rhythm.</p></li>
+    <li class="sk sk-c-mag sk-dark sk-t1"><div class="n">06</div><h3>theming</h3><p>Light + dark + high-contrast from one token set.</p></li>
+    <li class="sk sk-c-colite sk-dark sk-t2"><div class="n">07</div><h3>responsive-layout</h3><p>Survives any width.</p></li>
+    <li class="sk sk-c-mint sk-dark sk-t3"><div class="n">08</div><h3>component-states</h3><p>Every interactive state + ARIA.</p></li>
+    <li class="sk sk-c-rose sk-dark sk-t4"><div class="n">09</div><h3>form-ux</h3><p>Forms people actually finish.</p></li>
+    <li class="sk sk-c-cob sk-light sk-t5"><div class="n">10</div><h3>empty-states</h3><p>Empty / loading / error, handled.</p></li>
+    <li class="sk sk-c-yel sk-dark sk-t6"><div class="n">11</div><h3>micro-motion</h3><p>Motion carries intent; decoration never delays the action.</p></li>
+    <li class="sk sk-c-mag sk-dark sk-t1"><div class="n">12</div><h3>data-viz</h3><p>Honest, Tufte-informed charts &amp; vernier telemetry.</p></li>
+    <li class="sk sk-c-deep sk-t2"><div class="n">13</div><h3>art-direction</h3><p>Imagery, illustration, iconography as committed decisions.</p></li>
+    <li class="sk sk-c-colite sk-dark sk-t3"><div class="n">14</div><h3>a11y-pass</h3><p>Runnable WCAG 2.2 AA audit.</p></li>
+    <li class="sk sk-c-lime sk-dark sk-t4"><div class="n">15</div><h3>cognitive-a11y</h3><p>ADHD · autism · dyslexia · neurodivergence.</p></li>
+    <li class="sk sk-c-rose sk-dark sk-t5"><div class="n">16</div><h3>i18n-ready</h3><p>Multilingual-resilient UI; EN/ES first-class.</p></li>
+    <li class="sk sk-c-mint sk-dark sk-t6"><div class="n">17</div><h3>deslop-ui</h3><p>Strip 2024 &amp; 2026 AI tells without flattening craft.</p></li>
+    <li class="sk sk-c-colite sk-dark sk-t2"><div class="n">18</div><h3>humanize-copy</h3><p>Remove the LLM accent and dev-artifact leaks.</p></li>
+    <li class="sk sk-c-yel sk-dark sk-t1"><div class="n">19</div><h3>tastecheck-pass</h3><p>The ship gate: every self-check, run + reported.</p></li>
   </ol>
 </div></section>
 
@@ -282,9 +266,9 @@ footer b{font-family:var(--disp);color:var(--text)}footer b i{color:var(--magent
   <h2>It interviews you <span style="color:var(--magenta)">first</span>.</h2>
   <p class="slede">No menus. It surfaces every decision you didn’t know you had.</p>
   <div class="steps">
-    <div class="step"><div class="num">01</div><h3>It grills you</h3><p>Function first, then references — it finds the pattern across what you love.</p><div class="q">”’Modern’ is a non-answer — name one you’d resemble.”</div></div>
-    <div class="step"><div class="num">02</div><h3>It commits</h3><p>OKLCH palette with verified contrast, real type, structure, motion — as tokens.</p><div class="q">”One dominant color, not five. And not indigo→violet.”</div></div>
-    <div class="step"><div class="num">03</div><h3>It builds &amp; checks</h3><p>The skills apply the system, then audit the result against your spec.</p><div class="q">”That wine-red is the new tell. For your energy, push here.”</div></div>
+    <div class="step"><div class="num">01</div><h3>It grills you</h3><p>Function first, then references — it finds the pattern across what you love.</p><div class="q">“‘Modern’ is a non-answer — name one you’d resemble.”</div></div>
+    <div class="step"><div class="num">02</div><h3>It commits</h3><p>OKLCH palette with verified contrast, real type, structure, motion — as tokens.</p><div class="q">“One dominant color, not five. And not indigo→violet.”</div></div>
+    <div class="step"><div class="num">03</div><h3>It builds &amp; checks</h3><p>The skills apply the system, then audit the result against your spec.</p><div class="q">“That wine-red is the new tell. For your energy, push here.”</div></div>
   </div>
 </div></section>
 
@@ -295,7 +279,7 @@ footer b{font-family:var(--disp);color:var(--text)}footer b i{color:var(--magent
   <div class="slops">
     <div class="slop"><div class="sw p" data-tastecheck-exhibit></div><div class="sw c" data-tastecheck-exhibit></div><h3>The look</h3><p>Purple gradient or editorial serif — the same average, one season apart.</p></div>
     <div class="slop"><div class="wf" data-tastecheck-exhibit aria-hidden="true"><div class="h"></div><div class="r"><span></span><span></span><span></span></div></div><h3>The structure</h3><p>Centered hero, three cards, equal grid — the same bones under any skin.</p></div>
-    <div class="slop"><div class="slopx" data-tastecheck-exhibit aria-hidden="true"><s>”delve”</s><s>”in today’s fast-paced world”</s><s>”it’s not just X, it’s Y”</s></div><h3>The copy</h3><p>The ChatGPT accent — buzzwords, hedging, one tired rhythm. We strip it.</p></div>
+    <div class="slop"><div class="slopx" data-tastecheck-exhibit aria-hidden="true"><s>“delve”</s><s>“in today’s fast-paced world”</s><s>“it’s not just X, it’s Y”</s></div><h3>The copy</h3><p>The ChatGPT accent — buzzwords, hedging, one tired rhythm. We strip it.</p></div>
   </div>
 </div></section>
 
@@ -312,12 +296,12 @@ footer b{font-family:var(--disp);color:var(--text)}footer b i{color:var(--magent
 </div></footer>
 
 <script>
-document.documentElement.classList.add('js');
-document.querySelector('summary')?.addEventListener('click',function(){var s=this;setTimeout(function(){s.setAttribute('aria-expanded',s.closest('details').open)},0)});
 (function(){var rm=matchMedia('(prefers-reduced-motion: reduce)').matches;var els=[].slice.call(document.querySelectorAll('.rv'));
- if(rm||!('IntersectionObserver'in window)){els.forEach(e=>e.classList.add('in'));return;}
- var io=new IntersectionObserver(function(es){es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}})},{threshold:0,rootMargin:'0px 0px -8% 0px'});
- els.forEach(e=>io.observe(e)); setTimeout(()=>els.forEach(e=>e.classList.add('in')),1500);})();
+ if(rm||!('IntersectionObserver'in window))return;
+ var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.dataset.reveal='shown';io.unobserve(en.target);}})},{threshold:0,rootMargin:'0px 0px -8% 0px'});
+ els.forEach(function(e){if(e.getBoundingClientRect().top>window.innerHeight*.96){e.dataset.reveal='pending';io.observe(e);}});
+ window.addEventListener('pageshow',function(){els.forEach(function(e){e.dataset.reveal='shown';});});
+ setTimeout(function(){els.forEach(function(e){e.dataset.reveal='shown';});},1500);})();
 </script>
 <script>(function(){var P={"a": {"--magenta": "#ff3d8b", "--yellow": "#ffd23e", "--cobalt": "#2b5cff", "--cobalt-lite": "#7da0ff", "--mint": "#2dd4a8"}, "b": {"--magenta": "#ff6a4d", "--yellow": "#ffc23e", "--cobalt": "#6a3df0", "--cobalt-lite": "#b49bff", "--mint": "#36d0b0"}, "c": {"--magenta": "#ff2d7a", "--yellow": "#caff43", "--cobalt": "#1f5cff", "--cobalt-lite": "#86b0ff", "--mint": "#2ad4d4"}};var r=document.documentElement;document.querySelectorAll(".tc-pal button").forEach(function(b){b.addEventListener("click",function(){var p=P[b.dataset.pal];if(!p)return;Object.keys(p).forEach(function(k){r.style.setProperty(k,p[k])});document.querySelectorAll(".tc-pal button").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});});});})();</script>
 </body></html>

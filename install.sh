@@ -31,8 +31,12 @@ UNINSTALL=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --force) FORCE=1 ;;
-    --yes) COMMANDS=yes ;;
-    --no-commands) COMMANDS=no ;;
+    --yes)
+      if [ "$COMMANDS" = no ]; then echo "ERROR: --yes and --no-commands are mutually exclusive" >&2; usage >&2; exit 2; fi
+      COMMANDS=yes ;;
+    --no-commands)
+      if [ "$COMMANDS" = yes ]; then echo "ERROR: --yes and --no-commands are mutually exclusive" >&2; usage >&2; exit 2; fi
+      COMMANDS=no ;;
     --uninstall) UNINSTALL=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "ERROR: unknown option: $1" >&2; usage >&2; exit 2 ;;
@@ -63,7 +67,7 @@ validate_skill_payload() {
   if [ ! -s "$skill_file" ]; then
     echo "ERROR: $skill_name is missing a non-empty SKILL.md" >&2
     valid=1
-  elif ! grep -Eq "^name:[[:space:]]*$skill_name[[:space:]]*$" "$skill_file"; then
+  elif [ "$(awk 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit} NR>1 && /^name:/ {sub(/^name:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit}' "$skill_file")" != "$skill_name" ]; then
     echo "ERROR: $skill_name SKILL.md frontmatter name does not match the directory" >&2
     valid=1
   fi
@@ -78,6 +82,9 @@ validate_skill_payload() {
 
   while IFS= read -r ref; do
     [ -n "$ref" ] || continue
+    case "/$ref/" in
+      */../*) echo "ERROR: $skill_name SKILL.md reference escapes the skill directory: $ref" >&2; valid=1; continue ;;
+    esac
     if [ ! -f "$skill_dir/$ref" ]; then
       echo "ERROR: $skill_name SKILL.md references missing $ref" >&2
       valid=1
@@ -102,6 +109,15 @@ preflight_sources() {
       failures=1
     fi
   done
+
+  # Exact inventory: skills.json must list every skill directory and nothing else.
+  if ! node --input-type=module -e 'import { readFileSync, readdirSync } from "node:fs"; const [repo] = process.argv.slice(1); let m; try { m = JSON.parse(readFileSync(`${repo}/skills.json`, "utf8")); } catch (e) { console.error(`ERROR: skills.json is missing or not valid JSON`); process.exit(1); } const listed = Array.isArray(m.skills) ? m.skills.map((x) => x && x.name) : []; const dirs = readdirSync(`${repo}/skills`, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); let bad = !listed.length || new Set(listed).size !== listed.length; for (const n of listed) if (!dirs.includes(n)) { console.error(`ERROR: skills.json lists ${n} but skills/${n}/ is missing`); bad = true; } for (const d of dirs) if (!listed.includes(d)) { console.error(`ERROR: skills/${d}/ is not listed in skills.json`); bad = true; } process.exit(bad ? 1 : 0);' "$REPO"; then
+    failures=1
+  fi
+  if ! compgen -G "$REPO/commands/*.md" >/dev/null; then
+    echo "ERROR: commands/ has no slash-command .md files" >&2
+    failures=1
+  fi
 
   if [ "$failures" -ne 0 ]; then
     echo "ERROR: source preflight failed; no skill links were changed" >&2
@@ -144,31 +160,89 @@ fi
 
 preflight_sources
 
+# Decide the slash-command question before anything changes, so the full plan is known.
+if [ -d "$HOME/.claude" ] && [ "$COMMANDS" = ask ]; then
+  read -r -p $'\nLink slash commands into ~/.claude/commands/ (Claude Code)? [y/N] ' ans || ans=n
+  [[ "${ans:-n}" =~ ^[Yy]$ ]] && COMMANDS=yes || COMMANDS=no
+fi
+
+INSTALL_HOMES=(.agents)
+for h in "${HOMES[@]}"; do
+  [ -d "$HOME/$h" ] && INSTALL_HOMES+=("$h")
+done
+COMMAND_FILES=()
+if [ -d "$HOME/.claude" ] && [ "$COMMANDS" = yes ]; then
+  for cmd in "$REPO/commands/"*.md; do
+    [ -f "$cmd" ] && COMMAND_FILES+=("$cmd")
+  done
+fi
+
+# Plan: classify every destination before touching any of them. A real file/dir, or a symlink
+# that points somewhere this installer did not create, is a conflict unless --force.
+plan_conflict() {
+  local src="$1" dest="$2" root="$3" target
+  if [ -L "$dest" ]; then
+    target="$(readlink "$dest")"
+    [ "$target" = "$src" ] && [ -e "$dest" ] && return 0
+    case "$target" in "$root"/*) return 0 ;; esac
+    [ -e "$dest" ] || return 0   # dangling: nobody's
+    [ "$FORCE" = 1 ] && return 0
+    printf 'ERROR: %s is a symlink to %s, which this installer did not create.\n       Move it aside, or rerun with --force to create a timestamped backup.\n' "$dest" "$target" >&2
+    return 1
+  fi
+  if [ -e "$dest" ] && [ "$FORCE" != 1 ]; then
+    cat >&2 <<ERROR
+ERROR: $dest already exists and is not a symlink.
+       Move it aside, or rerun with --force to create a timestamped backup.
+ERROR
+    return 1
+  fi
+  return 0
+}
+for h in "${INSTALL_HOMES[@]}"; do
+  for s in "${SKILLS[@]}"; do
+    plan_conflict "$SKILLS_SRC/$s" "$HOME/$h/skills/$s" "$SKILLS_SRC" || exit 1
+  done
+done
+for cmd in "${COMMAND_FILES[@]}"; do
+  plan_conflict "$cmd" "$HOME/.claude/commands/$(basename "$cmd")" "$REPO/commands" || exit 1
+done
+
 echo "tastecheck installer"
 echo "repo: $REPO"
 echo
 
+backup_name() {
+  local base="$1.backup.$(date +%Y%m%d%H%M%S)" n i=1
+  n="$base"
+  while [ -e "$n" ] || [ -L "$n" ]; do n="$base.$i"; i=$((i+1)); done
+  printf '%s' "$n"
+}
+
 link_skill() {
   local src="$1"
   local dest="$2"
-  local backup
-
-  if [ -e "$dest" ] && [ ! -L "$dest" ]; then
-    if [ "$FORCE" = 1 ]; then
-      backup="${dest}.backup.$(date +%Y%m%d%H%M%S)"
-      mv "$dest" "$backup"
-      echo "    moved existing $(basename "$dest") to $backup"
-    else
-      cat >&2 <<ERROR
-ERROR: $dest already exists and is not a symlink.
-       Move it aside, or rerun with --force to create a timestamped backup.
-ERROR
-      return 1
-    fi
-  fi
+  local root="$3"
+  local backup target
 
   if [ -L "$dest" ]; then
-    rm "$dest"
+    target="$(readlink "$dest")"
+    if [ "$target" = "$src" ] && [ -e "$dest" ]; then return 0; fi
+    case "$target" in
+      "$root"/*) rm "$dest" ;;
+      *)
+        if [ -e "$dest" ]; then
+          backup="$(backup_name "$dest")"
+          mv "$dest" "$backup"
+          echo "    moved existing $(basename "$dest") to $backup"
+        else
+          rm "$dest"
+        fi ;;
+    esac
+  elif [ -e "$dest" ]; then
+    backup="$(backup_name "$dest")"
+    mv "$dest" "$backup"
+    echo "    moved existing $(basename "$dest") to $backup"
   fi
 
   ln -s "$src" "$dest"
@@ -185,43 +259,28 @@ install_home() {
   mkdir -p "$home/skills"
 
   for s in "${SKILLS[@]}"; do
-    link_skill "$SKILLS_SRC/$s" "$home/skills/$s"
+    link_skill "$SKILLS_SRC/$s" "$home/skills/$s" "$SKILLS_SRC"
   done
 
   echo "  linked ${#SKILLS[@]} skills into ~/$h/skills/"
 }
 
-# Always install the canonical path used by slash commands.
-install_home ".agents"
-
-linked_detected=0
-for h in "${HOMES[@]}"; do
-  [ -d "$HOME/$h" ] || continue
+for h in "${INSTALL_HOMES[@]}"; do
   install_home "$h"
-  linked_detected=1
 done
 
-if [ "$linked_detected" = 0 ]; then
+if [ "${#INSTALL_HOMES[@]}" = 1 ]; then
   echo "  No detected agent-specific home found (.claude/.codex/.gemini/.cursor/.kilocode/.kimi)."
   echo "  Canonical skills are available at ~/.agents/skills/."
 fi
 
-# Optional: Claude Code slash commands
-if [ -d "$HOME/.claude" ]; then
-  if [ "$COMMANDS" = ask ]; then
-    read -r -p $'\nLink slash commands into ~/.claude/commands/ (Claude Code)? [y/N] ' ans || ans=n
-    [[ "${ans:-n}" =~ ^[Yy]$ ]] && COMMANDS=yes || COMMANDS=no
-  fi
-
-  if [ "$COMMANDS" = yes ]; then
-    mkdir -p "$HOME/.claude/commands"
-    command_count=0
-    for cmd in "$REPO/commands/"*.md; do
-      link_skill "$cmd" "$HOME/.claude/commands/$(basename "$cmd")"
-      command_count=$((command_count+1))
-    done
-    echo "  linked $command_count Claude Code slash commands into ~/.claude/commands/ (git pull updates them)"
-  fi
+# Optional: Claude Code slash commands (decided above)
+if [ "${#COMMAND_FILES[@]}" -gt 0 ]; then
+  mkdir -p "$HOME/.claude/commands"
+  for cmd in "${COMMAND_FILES[@]}"; do
+    link_skill "$cmd" "$HOME/.claude/commands/$(basename "$cmd")" "$REPO/commands"
+  done
+  echo "  linked ${#COMMAND_FILES[@]} Claude Code slash commands into ~/.claude/commands/ (git pull updates them)"
 fi
 
 echo

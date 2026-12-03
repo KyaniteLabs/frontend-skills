@@ -1,7 +1,7 @@
 name: tastecheck-hermes
-version: "0.2.0"
+version: "0.3.0"
 manifest_version: 2
-description: "Frontend ship gate for Hermes: runs the Tastecheck browser audit on the real rendered page and returns a fail-closed SHIP / HOLD verdict with evidence. Blocks kanban_complete / kanban_request_review calls that declare frontend work until a fresh, signed SHIP covers it. Runs a vendored, hash-verified CLI (no network fetch; needs Node >=22 and a local Chrome/Chromium); data lives under <HERMES_HOME>/plugin-data/tastecheck-hermes/. See README for the full disclosure."
+description: "Frontend ship gate for Hermes: runs the Tastecheck browser audit on the real rendered page and returns a fail-closed SHIP / HOLD verdict with evidence. Blocks kanban_complete / kanban_request_review calls that declare frontend work (or cannot be classified) until a fresh, signed SHIP covers it. Dashboard API: GET /health, POST /roll-audit, and READ-ONLY workspace reads POST /files/root, /files/list, /files/stat, /files/read (.html/.htm/.css only, confined to an allowlisted workspace; used by a remote Desktop). Runs a vendored, hash-verified CLI (no network fetch; needs Node >=22 and a local Chrome/Chromium); data lives under <HERMES_HOME>/plugin-data/tastecheck-hermes/. See README for the full disclosure."
 author: "Kyanite Labs"
 license: MIT
 homepage: https://github.com/KyaniteLabs/tastecheck/tree/main/plugins/tastecheck-hermes
@@ -51,3 +51,7 @@ config_schema:
     type: bool
     default: false
     description: "When true, the audit GETs up to 25 same-origin links on the page to find broken ones. Off by default: following links can trigger side effects on the audited origin (logout, delete, one-time tokens). Off means those links are counted as not fetched."
+  files_allowed_roots:
+    type: list
+    default: []
+    description: "Absolute directories the read-only /files/root|list|stat|read endpoints (remote Desktop Taste Roll) may serve. Empty = any non-protected workspace under the gateway user's home (legacy; a warning is logged). The configured Hermes home, this plugin's data dir and ~/.ssh ~/.gnupg ~/.aws ~/.kube ~/.docker ~/.config are always refused."

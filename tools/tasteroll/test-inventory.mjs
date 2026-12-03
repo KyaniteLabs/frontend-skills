@@ -33,7 +33,7 @@ import { FACES, legalRolls, legalFingerprint } from './faces.mjs';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, '../..');
 
-let inventoryPath = resolve(root, 'skills/tasteroll/assets/tasteroll-inventory.json');
+let inventoryPath = resolve(root, 'site/data/tasteroll-inventory.json');
 for (let i = 2; i < process.argv.length; i++) {
   if (process.argv[i] === '--artifact' && process.argv[i + 1]) {
     inventoryPath = resolve(process.argv[++i]);

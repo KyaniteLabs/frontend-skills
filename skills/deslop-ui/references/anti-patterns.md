@@ -22,45 +22,50 @@ averages with committed choices.
 saturated tutorials and GitHub, so LLMs learned "modern UI = indigo/violet." Adam
 Wathan publicly apologized for it in 2025. Indigo→violet on white is now the single
 most recognizable AI fingerprint.
-**Fix:** commit to one brand hue. If you gradient, stay within-hue or to an analogous
-neighbor, keep the spread small, and don't put it on a white page.
+**Fix:** commit to one brand hue derived from the product's brief and references (never swap
+indigo blindly into generic 2025/2026 teal). If you gradient, stay within-hue or to an
+analogous neighbor, keep the spread small, and don't put it on a white page.
 ```css
-:root { --color-primary: oklch(0.62 0.13 195); }            /* one committed hue (teal) */
-.hero { background: var(--color-primary); color: white; }    /* or a subtle within-hue gradient */
+:root { --color-primary: oklch(0.46 0.14 25); }              /* brief-derived hue (e.g. oxblood) */
+.hero { background: var(--color-primary); color: var(--color-primary-ink); }
 ```
 
 ## 2. Pill CTA buttons
 
 **Before** `<button class="rounded-full px-6 py-3 bg-indigo-500">Get started</button>`
-**Why:** `border-radius: 9999px` on a text action button is template DNA. Fully-round
-reads "generic component library."
-**Fix:** 6–10px for text CTAs. Keep `rounded-full` for chips, tags, avatars, and
-icon-only buttons.
+**Why:** `border-radius: 9999px` on a text action button is template DNA when unmotivated by
+the brief. Preserve documented functional pills (see SKILL.md), but don't default to them.
+**Fix:** pick control radius from the committed system (`0–2px` brutalist/editorial, `4–6px`
+technical/instrument, `8–10px` warm humanist). Keep `rounded-full` for chips, tags, avatars,
+and icon-only controls unless the brief specifies pill CTAs.
 ```html
-<button class="rounded-lg px-5 py-2.5">Get started</button>   <!-- ~8px -->
+<button class="btn">Get started</button>   <!-- border-radius: var(--radius-control) -->
 ```
 
-## 3. Same radius everywhere
+## 3. Same radius everywhere & non-concentric nesting
 
-**Before:** every card, input, modal, button = `rounded-xl`.
-**Why:** uniformity signals "no system, just a default applied globally."
-**Fix:** a small radius scale by role.
+**Before:** every card, input, modal, button = `rounded-xl` (including a `12px` button nested
+inside a `12px` card with `8px` padding, pinching the corner optically).
+**Why:** uniformity signals "no system"; non-concentric nested corners are a prime 2026 optical tell.
+**Fix:** role-based radius scale + concentric nesting math `r_inner = max(0, r_outer - pad)`.
 ```css
-:root { --radius-control: 6px; --radius-card: 12px; --radius-pill: 9999px; }
-.btn, .input { border-radius: var(--radius-control); }
-.card        { border-radius: var(--radius-card); }
-.chip        { border-radius: var(--radius-pill); }
+:root { --radius-control: 4px; --radius-card: 12px; --radius-pill: 9999px; }
+.card        { border-radius: var(--radius-card); padding: 8px; }
+.card .btn   { border-radius: var(--radius-control); } /* 12 - 8 = 4px concentric */
 ```
 
-## 4. Uniform heavy shadow
+## 4. Uniform heavy shadow — AND its 2026 inverse (Over-Simplification Slop)
 
-**Before:** `class="shadow-2xl"` (or `shadow-lg`) on every card.
-**Why:** real interfaces have an elevation *system*; most things sit flat. Big shadow
-on everything = "I applied one class everywhere."
-**Fix:** one elevation scale; default flat or hairline; reserve depth for floating UI.
+**Before (2024):** `class="shadow-2xl"` (or `shadow-lg`) on every card.
+**Before (2026):** stripping a tactile workstation, DAW, or hardware instrument down to sparse
+flat 1px boxes with giant padding (faux-Linear over-simplification).
+**Why:** real interfaces have a **committed elevation/material regime** that fits their domain.
+**Fix:** pick ONE of four regimes rather than forcing flat boxes everywhere:
+- **flat-hairline** (editorial/utility), **layered-shadow** (spatial cards),
+  **tactile-recessed** (hardware/pro-tools: recessed wells, inset shadows, specular top rim),
+  or **architectural-ruled** (dense ledgers & spec sheets).
 ```css
 :root { --shadow-card: 0 1px 2px rgb(0 0 0 / .06); --shadow-float: 0 8px 24px rgb(0 0 0 / .12); }
-.card  { box-shadow: none; border: 1px solid var(--color-border); }
 .modal { box-shadow: var(--shadow-float); }
 ```
 
@@ -87,24 +92,24 @@ h1 { font-size: clamp(2.5rem, 1.8rem + 3.5vw, 5rem); font-weight: 800; }
 p  { font-size: 1.125rem; font-weight: 400; }
 ```
 
-## 7. The centered-hero + three-icon-cards skeleton
+## 7. The centered-hero + three-icon-cards skeleton (and 2026 generic bento boilerplate)
 
 **Before:** centered headline + subtext + one CTA, then a 3-column grid of identical
-icon+title+blurb cards.
-**Why:** the literal SaaS template skeleton; the most cloned layout in the corpus.
-**Fix:** break it. Asymmetric/split hero, off-center focal point, varied card sizes
-(bento), whitespace as structure, varied emphasis.
+icon+title+blurb cards — OR swapping them into a generic 3-box dark bento grid with a teal/cyan dot.
+**Why:** both are cloned template skeletons; swapping one template for a newer template is still slop.
+**Fix:** derive the topology from the product's actual content and workflow: split/asymmetric
+hero, ruled spec ledger, release timeline, dense instrument console with zone-tiered density,
+or evidence comparison rows.
 ```html
-<!-- split, asymmetric hero -->
-<section class="grid md:grid-cols-[1.3fr_1fr] gap-12 items-end">
+<!-- split, asymmetric hero + ruled index ledger -->
+<section class="hero-split">
   <div><h1>…</h1><p>…</p><button>…</button></div>
   <figure><img …></figure>
 </section>
-<!-- bento features, not 3 equal boxes -->
-<div class="grid md:grid-cols-3 gap-4">
-  <article class="md:col-span-2 md:row-span-2">…lead feature…</article>
-  <article>…</article><article>…</article>
-</div>
+<ol class="ruled-ledger">
+  <li><span class="idx">01</span><div><h3>…</h3><p>…</p></div></li>
+  <li><span class="idx">02</span><div><h3>…</h3><p>…</p></div></li>
+</ol>
 ```
 
 ## 8. `min-h-screen` flex-center on everything
@@ -147,17 +152,33 @@ image. Often: nothing is better.
 - **No focus states / a11y:** missing `:focus-visible`, ARIA, alt text. **Fix:**
   visible focus rings, labels, alt — run `a11y-pass`.
 
+## 14. 2026 Slop Tells (Over-Simplification, Optical, Overlay & Dev-Leak)
+
+- **Over-simplification slop:** flattening high-density pro-tools, audio/video/CAD benches,
+  or telemetry consoles into sparse cards with huge empty margins. **Fix:** preserve domain
+  density via zone-tiered layout, recessed wells, calibrated verniers, and compact rails.
+- **Optical alignment & telemetry slop:** unaligned icon/text baselines, symmetric padding on
+  icon+label buttons (looks lopsided), proportional figures jumping horizontally on live updates.
+  **Fix:** asymmetric icon+label padding, `font-variant-numeric: tabular-nums lining-nums`,
+  thin-space unit kerning (`0.18em`), and concentric nested radii.
+- **Detached overlays & trapped mobile modals:** floating coachmarks stranded without an
+  anchor caret, or tall mobile modals whose only close control is a tiny `×` under the iOS
+  notch. **Fix:** visual tether/caret + viewport flip; thumb-zone `≥44px` close bar inside
+  `100dvh` + `env(safe-area-inset-bottom)`.
+- **Dev-artifact leaks:** `INTERNAL`, `TODO`, `FIXME`, `WIP`, `/app/`, `/workspace/`,
+  `/Users/`, raw JSON/enum keys, `undefined`/`NaN`/`[object Object]` visible in rendered UI.
+  **Fix:** strip every dev marker before shipping (pair with `humanize-copy`).
+
 ---
 
-## The grep pass (fast detection in a codebase)
+## The grep pass (framework-agnostic fast signal scan)
 
+Scan CSS, HTML, JSX/TSX, Vue/Svelte, and token files (not only Tailwind classes in `src/`):
 ```bash
-grep -rniE "rounded-full|9999px" src | grep -iE "button|btn|cta"        # pill CTAs
-grep -rniE "indigo|violet|#6366f1|#a855f7|from-indigo|to-purple" src     # purple
-grep -rniE "shadow-2xl|shadow-lg" src                                     # heavy shadow
-grep -rniE "backdrop-blur|bg-white/10|bg-white/20" src                    # glassmorphism
-grep -rniE "min-h-screen.*flex.*items-center" src                         # center-everything
-grep -rniE "font-(inter|roboto)|'Inter'|\"Inter\"" src                    # safe fonts
-grep -rnE "<h[1-6][^>]*>[[:space:]]*" src | grep -E "[😀-🫿☀-➿]"  # emoji headers (two-stage for portability)
+grep -rniE "rounded-full|9999px" .                                        # check pill CTAs
+grep -rniE "indigo|violet|#6366f1|#a855f7|from-indigo|to-purple" .        # 2024 purple
+grep -rniE "shadow-2xl|shadow-lg|backdrop-blur" .                         # uniform shadow/glass
+grep -rniE "font-(inter|roboto)|'Inter'|\"Inter\"" .                      # unexamined default fonts
+grep -rniE "TODO:|FIXME:|DO NOT SHIP|INTERNAL|/workspace/|/app/|/Users/" . # dev-artifact leaks
 ```
-These are starting signals, not proof — confirm in context before changing.
+These are starting signals, not proof — confirm on the rendered page before changing.

@@ -1,5 +1,13 @@
 # W1/W4 Integration Handoff
 
+> **Historical record — not live instructions for agents.** This handoff describes W1/W4
+> evaluation work as of 2026-07-10. Its commands, owners and next steps are not current;
+> do not execute them. The current effectiveness work is described in
+> [`docs/EFFECTIVENESS-V2.md`](EFFECTIVENESS-V2.md). Lane and judge-slot names below
+> (`luna-1`, `luna-2`, `sonnet-1`, `terra`, `luna`) are identifiers from the historical
+> schemas.
+
+
 **Wave:** W1 pilot → W4 full eval
 **Date:** 2026-07-10 (updated after evaluator architecture correction)
 **Owner:** Integration lane
@@ -58,7 +66,7 @@ npm run eval:w1-aggregate:partial → RELEASE BLOCKED (correct: 0/27 judgments, 
 **Scope:** W1 infrastructure repair only. Skills, contracts, commands, and scenario shards were not modified.
 
 #### Dispatch recurrence
-A new sanitized recurrence row was appended to the private dispatch evidence ledger documenting the fourth confirmed instance of zai-glm being returned as the routing candidate. Gap remains UNRESOLVED.
+A recurring model-routing gap was recorded in the maintainers' internal tracking. It was unresolved at the time.
 
 #### aggregate-w1-receipts.mjs repairs
 | Bug | Fix |
@@ -112,8 +120,8 @@ eval:w1-judge-validate   node tools/evals/validate-judge-packets.mjs
 eval:w1-judge-test       node tools/evals/test-judge-packets.mjs
 ```
 
-#### Terra ratification note
-The canonical `scenario_id` → `id` field normalization (7 scenario shards) was an Integration ownership breach reported in prior sessions. Terra ratification of this change is still required before W4 proceeds. Integration confirms registry coherence only.
+#### Ratification note
+The canonical `scenario_id` → `id` field normalization (7 scenario shards) was made outside the owning lane. The owning lane's ratification was still required before W4 proceeded. Integration confirmed registry coherence only.
 
 ---
 
@@ -168,12 +176,12 @@ Package scripts require no changes — they already targeted canonical paths.
 - `imagery_iconography` dimension → feeds `art-direction` source-and-rights decisions
 - `motion` optional dimension → feeds `micro-motion` token plan
 
-**Domain A projection status (verified by Terra):**
-Terra confirmed the projector made no writes; projected surfaces were already consistent with the new downstream. check-generated clean, `npm test` passed. No projection reruns required.
+**Domain A projection status (verified by the projection owner):**
+The projection owner confirmed the projector made no writes; projected surfaces were already consistent with the new downstream. check-generated clean, `npm test` passed. No projection reruns required.
 
 ### 2. Context Budget — overall_pass now true
 
-`evals/receipts/v1/context-budget.json` updated. All 19 skills within caps after Terra's token reductions.
+`evals/receipts/v1/context-budget.json` updated. All 19 skills within caps after the token reductions.
 
 - `design-system-interview`: was 14,718 bytes (growth_ratio 0.20, FAIL) → now 13,636 bytes (11.1% growth, PASS)
 - `improve-existing-website`: was 6,463 bytes (growth_ratio 0.49, FAIL) → now 4,972 bytes (14.2% growth, PASS)
@@ -186,7 +194,7 @@ Registry state: 20 scenarios, 19 skills, no missing, no dual-field entries.
 
 Verify: `node tools/evals/build-registry.mjs` → exits 0.
 
-**Ownership note:** Scenario normalization (`scenario_id` → `id` field unification, 7 shards) was an earlier Integration ownership breach. The change has been returned to Terra for ratification. Integration confirms registry coherence only; Terra must ratify the field name change before W4 proceeds.
+**Ownership note:** Scenario normalization (`scenario_id` → `id` field unification, 7 shards) was an earlier Integration ownership breach. The change was returned to the owning lane for ratification. Integration confirmed registry coherence only; that lane had to ratify the field name change before W4 proceeded.
 
 ### 4. W1 Evaluator Infrastructure
 
@@ -225,7 +233,7 @@ Verify: `node tools/evals/build-registry.mjs` → exits 0.
 # Dry-run: see what jobs would execute
 npm run eval:w1-pilot:dry-run
 
-# Validate externally-written output files (from Codex Desktop Terra/Luna)
+# Validate externally-written output files (from external generator lanes)
 npm run eval:w1-validate
 
 # Register validated outputs into ledger (idempotent — safe to re-run)
@@ -260,7 +268,7 @@ node tools/evals/test-w1-validator.mjs
 
 `evals/receipts/v1/codex-outage.json` records the `refresh_token_reused/token_expired` failure.
 
-**Workaround for Terra/Luna:** Write raw outputs directly to `.omx/evidence/tastecheck-v1/raw/` using the filename convention `<job_id>-attempt-<n>.json` (e.g. `tastecheck-pass-upgraded-seed101-attempt-1.json`). Each file must pass `npm run eval:w1-validate` before ingestion. Set `external_source: true` and `external_source_lane: "terra"` (or `"luna"`). Use distinct attempt index values per thread to avoid collisions.
+**Workaround for external generator lanes:** Write raw outputs directly to `.omx/evidence/tastecheck-v1/raw/` using the filename convention `<job_id>-attempt-<n>.json` (e.g. `tastecheck-pass-upgraded-seed101-attempt-1.json`). Each file must pass `npm run eval:w1-validate` before ingestion. Set `external_source: true` and `external_source_lane: "terra"` (or `"luna"`). Use distinct attempt index values per thread to avoid collisions.
 
 ---
 
@@ -268,7 +276,7 @@ node tools/evals/test-w1-validator.mjs
 
 W4 extends W1 to all 19 skills × 20 scenarios. The following are required before W4:
 
-1. **Domain A projections already verified** — Terra confirmed projector made no writes, check-generated clean, `npm test` passed. No reruns needed.
+1. **Domain A projections already verified** — the projection owner confirmed the projector made no writes, check-generated clean, `npm test` passed. No reruns needed.
 2. **W1 pilot jobs must reach 12/12 complete** via external Codex output files or re-authenticated executor.
 3. **Evaluator outputs** must be written to `.omx/evidence/tastecheck-v1/raw/evaluators/<skill>-<evaluator>.json` for all 3 pilot skills (9 files total: 3 skills × paired-lift/diversity/anti-slop) before `aggregate-w1-receipts.mjs` (non-partial) will pass the release gate. The partial flag (`--allow-incomplete`) bypasses this check for progress checks only.
 4. **Adjudication** must resolve for any skill where evaluators disagree.
@@ -276,15 +284,15 @@ W4 extends W1 to all 19 skills × 20 scenarios. The following are required befor
 
 ---
 
-## Exact commands to hand to Terra
+## Commands handed to the projection owner (historical)
 
 ```bash
-# After Terra updates projected surfaces:
+# After projected surfaces are updated:
 node tools/evals/build-registry.mjs        # verify registry still clean
 node tools/evals/context-budget.mjs        # verify budget still passes
 npm test                                    # full suite
 
-# After Terra/Luna write output files to .omx/evidence/tastecheck-v1/raw/:
+# After external lanes write output files to .omx/evidence/tastecheck-v1/raw/:
 npm run eval:w1-validate                   # check all files conform to schema
 npm run eval:w1-pilot                      # register them into ledger
 npm run eval:w1-aggregate:partial          # check progress without blocking

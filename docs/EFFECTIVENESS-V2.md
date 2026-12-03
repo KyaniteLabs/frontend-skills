@@ -12,6 +12,13 @@ Effectiveness v2 is a sealed, machine-only blind comparison of the frozen source
 
 ## Rehearsal
 
+> **Current status: the rehearsal cannot run on the current source.** After both frozen
+> revisions are fetched, it stops at `validator closure drift`: the validator-closure
+> digest tracked in `evals/v2/protocol.json` no longer matches the digest computed from
+> the committed closure files. The rehearsal stays blocked until the corrected protocol
+> is re-attested and versioned. No new v2 evidence is admitted before then. The frozen
+> revisions must also be present locally (fetch them from the public repository first).
+
 Run `npm run eval:v2:rehearse` or the full gate `npm run verify:v2`.
 
 The rehearsal reconstructs both exact source revisions in isolated clean worktrees, consumes the committed `skills/`, `commands/`, and `contracts/` bytes, verifies the registry and validator closure, creates a real one-time randomization commitment, and records one fully bound `production_admitted` event. It durably commits the control artifacts and revalidates the clean source identities and admission boundary before ordinal 1. It then drives the same `runGenerations` and `runJudgments` orchestration used by production with injected local fakes.

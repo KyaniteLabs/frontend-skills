@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dark component broken</title>
+<style>
+  body { margin: 0; background: #fbfaf7; color: #1d1b16; font: 18px/1.5 Georgia, serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { font-size: 2rem; margin: 0 0 1rem; }
+  button { min-height: 44px; min-width: 44px; padding: 0 1rem; font: inherit; color: #0b5a4a; background: #fbfaf7; border: 2px solid #0b5a4a; border-radius: 4px; }
+  button:focus-visible { outline: 3px solid #0b5a4a; outline-offset: 2px; }
+  .card { background: #fff; color: #111; padding: 1rem; border: 1px solid #767676; }
+  @media (prefers-color-scheme: dark) { .card { color: #fff; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Dark component broken</h1>
+<div class="card"><p>Component text that turns white on its own white card in dark mode.</p></div>
+</main>
+</body>
+</html>

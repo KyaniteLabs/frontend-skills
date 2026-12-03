@@ -18,8 +18,8 @@ lenses, never diagnoses or universal rules.
   visible steps, and progress for long work.
 - **Predictable and low-memory:** consistent labels/help; no surprise changes; carry
   forward information instead of requiring recall.
-- **Calm and readable:** controllable motion, no sensory overload, readable ragged-left
-  type (about 1.5 line-height and 45–75ch), and no justified/all-caps blocks.
+- **Calm and readable:** controllable motion, no sensory overload, readable flush-start, ragged-end
+  type (left-aligned, ragged-right in LTR; ~1.5 line-height and 45–75ch), and no justified/all-caps blocks.
 - **Forgiving:** explain fixes, preserve work, allow pause/extension, and confirm or
   undo destructive actions.
 

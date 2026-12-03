@@ -1,6 +1,7 @@
 /* ============================================================================
-   micro-motion — tokens + ready patterns. Transform/opacity only. Reduced-motion
-   contract included. Pair with empty-states (skeletons) and deslop-ui.
+   micro-motion — tokens + GPU-only patterns (transform & opacity only).
+   Reduced-motion contract included per pattern (no global kill switch by default;
+   see references/principles.md for legacy retrofit fallback).
    ========================================================================== */
 
 :root {
@@ -13,57 +14,89 @@
 }
 
 /* Press feedback */
-.btn { transition: transform var(--dur-fast) var(--ease-out),
-                   background-color var(--dur-fast) var(--ease-out); }
+.btn {
+  transition: transform var(--dur-fast) var(--ease-out),
+              background-color var(--dur-fast) var(--ease-out);
+}
 .btn:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  .btn:active { transform: none; }
+}
 
-/* Popover/menu: scale+fade from its origin */
-.popover { transform-origin: top center; opacity: 0; transform: scale(0.96);
-           transition: opacity var(--dur-base) var(--ease-out),
-                       transform var(--dur-base) var(--ease-out); }
-.popover[data-open="true"] { opacity: 1; transform: scale(1); }
+/* Popover/menu: hidden from pointer & focus when closed; scales from anchor origin */
+.popover {
+  transform-origin: top center;
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.96);
+  transition: opacity var(--dur-base) var(--ease-out),
+              transform var(--dur-base) var(--ease-out),
+              visibility 0s linear var(--dur-base);
+}
+.popover[data-open="true"] {
+  visibility: visible;
+  pointer-events: auto;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity var(--dur-base) var(--ease-out),
+              transform var(--dur-base) var(--ease-out),
+              visibility 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .popover { transform: none; }
+}
 
-/* Scroll/load reveal — JS adds data-reveal="pending" to offscreen elements only.
-   Content is visible by default; JS hides it AFTER the observer is ready. */
+/* Progressive scroll reveal — transition lives on [data-reveal] base so switching
+   from data-reveal="pending" -> data-reveal="shown" animates smoothly.
+   Content is visible by default when JS is off. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-reveal="pending"] { opacity: 0; transform: translateY(12px);
-            transition: opacity var(--dur-base) var(--ease-out),
-                        transform var(--dur-base) var(--ease-out); }
-  [data-reveal="pending"].in,
-  [data-reveal="shown"] { opacity: 1; transform: none; }
+  [data-reveal] {
+    transition: opacity var(--dur-base) var(--ease-out),
+                transform var(--dur-base) var(--ease-out);
+  }
+  [data-reveal="pending"] { opacity: 0; transform: translateY(12px); }
+  [data-reveal="shown"]   { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-reveal="pending"] { opacity: 1; transform: none; }
 }
-/* bfcache restore: add this JS alongside the observer:
+/* bfcache restore: add alongside IntersectionObserver:
    window.addEventListener('pageshow', function(e) {
      if (e.persisted) document.querySelectorAll('[data-reveal="pending"]').forEach(function(el) {
-       el.removeAttribute('data-reveal');
+       el.setAttribute('data-reveal', 'shown');
      });
    }); */
 
-/* Staggered hero load — same pattern: JS adds data-stagger to trigger */
+/* Staggered hero load — JS adds data-stagger after mount */
 @media (prefers-reduced-motion: no-preference) {
-  [data-stagger] > * { opacity: 0; transform: translateY(10px);
-                 animation: rise var(--dur-base) var(--ease-out) forwards; }
-  [data-stagger] > *:nth-child(1){ animation-delay: 0ms; }
-  [data-stagger] > *:nth-child(2){ animation-delay: 60ms; }
-  [data-stagger] > *:nth-child(3){ animation-delay: 120ms; }
-  [data-stagger] > *:nth-child(4){ animation-delay: 180ms; }
+  [data-stagger] > * {
+    opacity: 0;
+    transform: translateY(10px);
+    animation: rise var(--dur-base) var(--ease-out) forwards;
+  }
+  [data-stagger] > *:nth-child(1) { animation-delay: 0ms; }
+  [data-stagger] > *:nth-child(2) { animation-delay: 60ms; }
+  [data-stagger] > *:nth-child(3) { animation-delay: 120ms; }
+  [data-stagger] > *:nth-child(4) { animation-delay: 180ms; }
   @keyframes rise { to { opacity: 1; transform: none; } }
 }
 
-/* Skeleton shimmer (the one place linear is correct) */
-.skeleton { background: linear-gradient(90deg,
-              var(--color-surface-1,#eee) 25%, var(--color-surface-2,#f5f5f5) 37%, var(--color-surface-1,#eee) 63%);
-            background-size: 400% 100%; animation: shimmer 1.4s linear infinite; }
-@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
-
-/* Global safety net */
+/* Skeleton shimmer — GPU-only transform on ::after (zero paint-per-frame) */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-surface-1);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--color-surface-2), transparent);
+  transform: translateX(-100%);
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important; scroll-behavior: auto !important;
-  }
+  .skeleton::after { animation: none; }
 }

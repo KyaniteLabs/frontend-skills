@@ -1,74 +1,99 @@
 /* tasteroll — seeded PRNG engine with lock/reroll support (xoshiro128++)
-   Zero-dependency, deterministic. Same seed → same roll, always.
+   Zero-dependency, deterministic, ESM-compatible. Same seed -> same roll, always.
    Inspired by Chance (kyanitelabs/chance) — multi-source randomness engine.
 
    Three interaction modes:
    1. One-shot: roll once, take it or leave it
-   2. Iterative: roll → lock dimensions → re-roll unlocked → converge
+   2. Iterative: roll -> lock dimensions -> re-roll unlocked -> converge
    3. Shotgun: roll N seeds at once, compare, pick one to develop
 
    Usage:
-     var t = tasteroll(42);                    // seed
+     import { tasteroll } from './tasteroll-engine.js';
+     const t = tasteroll(42);
      t.roll(dimensions);                        // roll all dimensions
      t.lock('personality');                     // lock a dimension at its current rolled value
      t.lock('personality', 'warm');             // ...or to an explicit value
-     t.reroll(dimensions);                      // re-roll unlocked only
+     t.reroll(dimensions);                      // re-roll unlocked only, excluding shown values
      t.shotgun(dimensions, 5);                  // 5 rolls at once
      t.seed;                                    // current seed
-     t.locked;                                  // {personality: 'warm', ...}
+     t.locked;                                  // { personality: 'warm', ... }
 */
-function tasteroll(seed) {
-  var currentSeed = seed >>> 0 || 1;
+
+export function tasteroll(seed) {
+  const currentSeed = (seed >>> 0) || 1;
 
   function makeRng(s) {
-    s = s >>> 0 || 1;
-    var st = [0, 0, 0, 0];
-    for (var i = 0; i < 4; i++) {
-      s = (s + 0x9E3779B9) >>> 0;
-      var z = s;
-      z = (z ^ (z >>> 16)) * 0x85EBCA6B >>> 0;
-      z = (z ^ (z >>> 13)) * 0xC2B2AE35 >>> 0;
-      st[i] = z ^ (z >>> 16);
+    let x = (s >>> 0) || 1;
+    const st = [0, 0, 0, 0];
+    for (let i = 0; i < 4; i++) {
+      x = (x + 0x9E3779B9) >>> 0;
+      let z = x;
+      z = Math.imul(z ^ (z >>> 16), 0x85EBCA6B) >>> 0;
+      z = Math.imul(z ^ (z >>> 13), 0xC2B2AE35) >>> 0;
+      st[i] = (z ^ (z >>> 16)) >>> 0;
     }
-    function rotl(x, k) { return (x << k) | (x >>> (32 - k)); }
-    return function () {
-      var result = (rotl((st[0] + st[3]) >>> 0, 7) + st[0]) >>> 0;
-      var t = (st[1] << 9) >>> 0;
+    function rotl(v, k) { return ((v << k) | (v >>> (32 - k))) >>> 0; }
+    return function next() {
+      const result = (rotl((st[0] + st[3]) >>> 0, 7) + st[0]) >>> 0;
+      const t = (st[1] << 9) >>> 0;
       st[2] = (st[2] ^ st[0]) >>> 0;
       st[3] = (st[3] ^ st[1]) >>> 0;
       st[1] = (st[1] ^ st[2]) >>> 0;
       st[0] = (st[0] ^ st[3]) >>> 0;
       st[2] = (st[2] ^ t) >>> 0;
-      st[3] = (rotl(st[3], 21)) >>> 0;
+      st[3] = rotl(st[3], 21);
       return result / 0x100000000;
     };
   }
 
-  var state = {
+  const state = {
     seed: currentSeed,
-    locked: {},
+    locked: Object.create(null),
     rollHistory: [],
-    excludedDirections: []
+    excludedDirections: [],
+    shownByDim: Object.create(null),
+    helperSeed: currentSeed,
+    helperRng: makeRng(currentSeed)
   };
 
-  function rollDimension(rng, candidates) {
-    var filtered = candidates.filter(function (c) {
-      return state.excludedDirections.indexOf(c) === -1;
-    });
-    if (!filtered.length) filtered = candidates;
-    return filtered[Math.floor(rng() * filtered.length)];
+  function helperNext() {
+    if (state.helperSeed !== state.seed) {
+      state.helperSeed = state.seed;
+      state.helperRng = makeRng(state.seed);
+    }
+    return state.helperRng();
   }
 
-  function rollAll(dimensions) {
-    // dimensions: { personality: ['warm','serious',...], aesthetic: [...], ... }
-    // candidates are AI-generated from audit + intake context — NOT from a static file
-    var rng = makeRng(state.seed);
-    var result = {};
-    for (var dim in dimensions) {
-      if (state.locked[dim]) {
+  function hasLock(dim) {
+    return Object.prototype.hasOwnProperty.call(state.locked, dim);
+  }
+
+  function rollDimension(rng, dim, candidates, avoidShown) {
+    const shown = avoidShown && state.shownByDim[dim] ? state.shownByDim[dim] : [];
+    let filtered = candidates.filter((c) => {
+      if (state.excludedDirections.indexOf(c) !== -1) return false;
+      if (avoidShown && shown.indexOf(c) !== -1) return false;
+      return true;
+    });
+    if (!filtered.length) {
+      filtered = candidates.filter((c) => state.excludedDirections.indexOf(c) === -1);
+    }
+    if (!filtered.length) filtered = candidates;
+    const picked = filtered[Math.floor(rng() * filtered.length)];
+    if (!state.shownByDim[dim]) state.shownByDim[dim] = [];
+    if (state.shownByDim[dim].indexOf(picked) === -1) state.shownByDim[dim].push(picked);
+    return picked;
+  }
+
+  function rollAll(dimensions, opts) {
+    const avoidShown = Boolean(opts && opts.avoidShown);
+    const rng = makeRng(state.seed);
+    const result = {};
+    for (const dim of Object.keys(dimensions)) {
+      if (hasLock(dim)) {
         result[dim] = state.locked[dim];
       } else {
-        result[dim] = rollDimension(rng, dimensions[dim]);
+        result[dim] = rollDimension(rng, dim, dimensions[dim], avoidShown);
       }
     }
     state.rollHistory.push({ seed: state.seed, result: Object.assign({}, result) });
@@ -77,55 +102,59 @@ function tasteroll(seed) {
 
   function lock(dimension, value) {
     if (value === undefined) {
-      var last = state.rollHistory[state.rollHistory.length - 1];
-      if (!last || !(dimension in last.result)) {
+      const last = state.rollHistory[state.rollHistory.length - 1];
+      if (!last || !Object.prototype.hasOwnProperty.call(last.result, dimension)) {
         throw new Error('tasteroll: cannot lock "' + dimension + '" — no current roll for that dimension; roll first or pass an explicit value');
       }
       value = last.result[dimension];
     }
     state.locked[dimension] = value;
-    return state.locked;
+    return Object.assign({}, state.locked);
   }
 
   function unlock(dimension) {
     delete state.locked[dimension];
-    return state.locked;
+    return Object.assign({}, state.locked);
   }
 
   function reroll(dimensions) {
-    state.seed++;
-    return rollAll(dimensions);
+    state.seed = (state.seed + 1) >>> 0 || 1;
+    return rollAll(dimensions, { avoidShown: true });
   }
 
   function shotgun(dimensions, count) {
-    var results = [];
-    var baseSeed = state.seed;
-    for (var i = 0; i < count; i++) {
-      state.seed = baseSeed + i;
-      results.push(rollAll(dimensions));
+    const results = [];
+    const baseSeed = state.seed;
+    for (let i = 0; i < count; i++) {
+      state.seed = (baseSeed + i) >>> 0 || 1;
+      results.push(rollAll(dimensions, { avoidShown: false }));
     }
     state.seed = baseSeed;
     return results;
   }
 
   function exclude(direction) {
-    state.excludedDirections.push(direction);
+    if (state.excludedDirections.indexOf(direction) === -1) {
+      state.excludedDirections.push(direction);
+    }
   }
 
   return {
     get seed() { return state.seed; },
     get locked() { return Object.assign({}, state.locked); },
     get history() { return state.rollHistory.slice(); },
-    roll: rollAll,
-    reroll: reroll,
-    lock: lock,
-    unlock: unlock,
-    shotgun: shotgun,
-    exclude: exclude,
-    /* raw RNG for custom use */
-    range: function (min, max) { var r = makeRng(state.seed)(); return min + Math.floor(r * (max - min + 1)); },
-    float: function (min, max) { var r = makeRng(state.seed)(); return min + r * (max - min); },
-    pick: function (items) { var r = makeRng(state.seed)(); return items[Math.floor(r * items.length)]; },
-    chance: function (p) { var r = makeRng(state.seed)(); return r < p; }
+    roll: (dimensions) => rollAll(dimensions, { avoidShown: false }),
+    reroll,
+    lock,
+    unlock,
+    shotgun,
+    exclude,
+    /* Stateful deterministic RNG helpers (independent consecutive draws per seed) */
+    range(min, max) { return min + Math.floor(helperNext() * (max - min + 1)); },
+    float(min, max) { return min + helperNext() * (max - min); },
+    pick(items) { return items[Math.floor(helperNext() * items.length)]; },
+    chance(p) { return helperNext() < p; }
   };
 }
+
+export default tasteroll;

@@ -3,7 +3,7 @@ description: Repair a form around completion, recovery, and trust
 argument-hint: "[file/path or text, optional]"
 ---
 
-Load and apply the **form-ux** skill (`~/.agents/skills/form-ux/SKILL.md`).
+Load and apply the installed **form-ux** skill (`~/.agents/skills/form-ux/SKILL.md`, `.claude/skills/form-ux/SKILL.md`, or repo-local `skills/form-ux/SKILL.md`).
 
 Walk the form from entry through success, interruption, and error recovery. Fix field
 semantics, labels, validation timing, messages, autofill, focus, and preserved input.

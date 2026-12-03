@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // tastecheck installer (Node port of install.sh). Dependency-free; works on macOS, Linux
 // and Windows. Links skills into ~/.agents/skills and mirrors into existing agent homes.
-import { lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, copyFileSync, writeFileSync, statSync, existsSync, realpathSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync, statSync, existsSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -42,10 +43,81 @@ const under = (target, dir) => {
 };
 
 function readLinkSafe(p) { try { return readlinkSync(p); } catch { return null; } }
-function isOurCopy(p) {
+const sha = (s) => createHash("sha256").update(s).digest("hex");
+/* A copy is ours only while it is byte-identical to what we wrote: the marker line carries the
+   sha256 of the body. An edited copy (or a legacy marker whose body no longer matches the
+   source) is the user's file now and is never deleted or overwritten. */
+export function copyBody(body) { return `${COPY_MARKER}<!-- sha256:${sha(body)} -->\n${body}`; }
+function isOurCopy(p, src = null) {
   const st = lstat(p);
   if (!st || !st.isFile()) return false;
-  try { return readFileSync(p, "utf8").startsWith(COPY_MARKER); } catch { return false; }
+  let text;
+  try { text = readFileSync(p, "utf8"); } catch { return false; }
+  if (!text.startsWith(COPY_MARKER)) return false;
+  const m = /^<!-- tastecheck:installed-copy --><!-- sha256:([0-9a-f]{64}) -->\n/.exec(text);
+  if (m) return sha(text.slice(m[0].length)) === m[1];
+  // legacy marker (no digest): ours only if the body still equals the source byte for byte
+  if (!src) return false;
+  try { return text.slice(COPY_MARKER.length + 1) === readFileSync(src, "utf8"); } catch { return false; }
+}
+
+/* Frontmatter `name:` must be inside the leading --- block, not anywhere in the text. */
+function frontmatterName(text) {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text);
+  if (!m) return null;
+  const n = /^name:[ \t]*(.+?)[ \t]*$/m.exec(m[1]);
+  return n ? n[1].replace(/^["']|["']$/g, "") : null;
+}
+
+/* Validate the whole source payload before touching any home: the manifest itself, exact
+   inventory equality (manifest == skill directories), parsed frontmatter, contracts, asset
+   references constrained to the skill directory, and a non-empty command list. */
+export async function preflightPayload(repo) {
+  const errors = [];
+  const skillsSrc = join(repo, "skills");
+  let dirs = [];
+  try { dirs = readdirSync(skillsSrc, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort(); } catch { /* reported below */ }
+  if (!dirs.length) return { errors: [`no skill directories found under ${skillsSrc}`], skills: [], commands: [] };
+  let manifest = null;
+  try { manifest = JSON.parse(readFileSync(join(repo, "skills.json"), "utf8")); } catch (e) { errors.push(`skills.json is missing or not valid JSON (${e.code || e.message})`); }
+  const listed = manifest && Array.isArray(manifest.skills) ? manifest.skills.map((x) => x && x.name) : null;
+  if (manifest && (!listed || listed.some((n) => typeof n !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(n)))) errors.push("skills.json: skills must be an array of { name } with lowercase-kebab names");
+  if (listed && new Set(listed).size !== listed.length) errors.push("skills.json lists a skill twice");
+  if (listed) {
+    for (const n of listed) if (!dirs.includes(n)) errors.push(`skills.json lists ${n} but skills/${n}/ is missing`);
+    for (const d of dirs) if (!listed.includes(d)) errors.push(`skills/${d}/ is not listed in skills.json`);
+  }
+  let validate = () => ["validator unavailable"];
+  try { validate = (await import(pathToFileURL(join(repo, "tools", "contracts", "validate.mjs")).href)).validateSkillContract; } catch { /* reported per skill */ }
+  const known = new Set(listed || []);
+  const size = (p) => { try { return statSync(p).size; } catch { return 0; } };
+  for (const name of dirs) {
+    const dir = join(skillsSrc, name);
+    const skillFile = join(dir, "SKILL.md");
+    const contractFile = join(dir, "contract.json");
+    let text = "";
+    if (!isFile(skillFile) || size(skillFile) === 0) errors.push(`${name} is missing a non-empty SKILL.md`);
+    else {
+      text = readFileSync(skillFile, "utf8");
+      if (frontmatterName(text) !== name) errors.push(`${name} SKILL.md frontmatter name does not match the directory`);
+    }
+    if (!isFile(contractFile) || size(contractFile) === 0) errors.push(`${name} is missing a non-empty contract.json`);
+    else {
+      let good = false;
+      try { const c = JSON.parse(readFileSync(contractFile, "utf8")); good = c.skill === name && validate(c, { knownSkills: known }).length === 0; } catch { good = false; }
+      if (!good) errors.push(`${name} contract.json is invalid, incomplete, or names a different skill`);
+    }
+    const refs = [...new Set((text.match(/(?:assets|references)\/[A-Za-z0-9._/-]+/g) || []))].sort();
+    for (const ref of refs) {
+      const clean = ref.replace(/[.]+$/, "");
+      if (clean.split("/").includes("..")) { errors.push(`${name} SKILL.md reference escapes the skill directory: ${ref}`); continue; }
+      if (!isFile(join(dir, ref))) errors.push(`${name} SKILL.md references missing ${ref}`);
+    }
+  }
+  let commands = [];
+  try { commands = readdirSync(join(repo, "commands")).filter((f) => f.endsWith(".md") && isFile(join(repo, "commands", f))).sort(); } catch { /* reported below */ }
+  if (!commands.length) errors.push("commands/ has no slash-command .md files");
+  return { errors, skills: dirs, commands };
 }
 
 function stamp(d = new Date()) {
@@ -87,8 +159,8 @@ export async function runInstall(argv = [], opts = {}) {
   let force = false, commands = "ask", uninstall = false;
   for (const a of argv) {
     if (a === "--force") force = true;
-    else if (a === "--yes") commands = "yes";
-    else if (a === "--no-commands") commands = "no";
+    else if (a === "--yes") { if (commands === "no") { elog("ERROR: --yes and --no-commands are mutually exclusive"); err.write(USAGE); return 2; } commands = "yes"; }
+    else if (a === "--no-commands") { if (commands === "yes") { elog("ERROR: --yes and --no-commands are mutually exclusive"); err.write(USAGE); return 2; } commands = "no"; }
     else if (a === "--uninstall") uninstall = true;
     else if (a === "-h" || a === "--help") { out.write(USAGE); return 0; }
     else { elog(`ERROR: unknown option: ${a}`); err.write(USAGE); return 2; }
@@ -118,68 +190,55 @@ export async function runInstall(argv = [], opts = {}) {
         if (st.isSymbolicLink()) {
           const t = readLinkSafe(p);
           if (t !== null && under(t, join(repo, "commands"))) { rmSync(p, { force: true }); removed++; }
-        } else if (isOurCopy(p)) { rmSync(p, { force: true }); removed++; }
+        } else if (isOurCopy(p, join(repo, "commands", name))) { rmSync(p, { force: true }); removed++; }
       }
     }
     log(`Removed ${removed} tastecheck symlinks.`);
     return 0;
   }
 
-  // ---- preflight ----
-  let skills = [];
-  try {
-    skills = readdirSync(skillsSrc, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
-  } catch { /* handled below */ }
-
-  async function validateSkill(name, ctx) {
-    const dir = join(skillsSrc, name);
-    const skillFile = join(dir, "SKILL.md");
-    const contractFile = join(dir, "contract.json");
-    let ok = true;
-    let text = "";
-    const size = (p) => { try { return statSync(p).size; } catch { return 0; } };
-    if (!isFile(skillFile) || size(skillFile) === 0) {
-      elog(`ERROR: ${name} is missing a non-empty SKILL.md`); ok = false;
-    } else {
-      text = readFileSync(skillFile, "utf8");
-      const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (!new RegExp(`^name:[ \\t\\r\\f\\v]*${esc}[ \\t\\r\\f\\v]*$`, "m").test(text)) {
-        elog(`ERROR: ${name} SKILL.md frontmatter name does not match the directory`); ok = false;
-      }
-    }
-    if (!isFile(contractFile) || size(contractFile) === 0) {
-      elog(`ERROR: ${name} is missing a non-empty contract.json`); ok = false;
-    } else {
-      let good = false;
-      try {
-        const contract = JSON.parse(readFileSync(contractFile, "utf8"));
-        const errors = ctx.validate(contract, { knownSkills: ctx.known });
-        good = contract.skill === name && errors.length === 0;
-      } catch { good = false; }
-      if (!good) { elog(`ERROR: ${name} contract.json is invalid, incomplete, or names a different skill`); ok = false; }
-    }
-    const refs = [...new Set((text.match(/(?:assets|references)\/[A-Za-z0-9._/-]+/g) || []))].sort();
-    for (const ref of refs) {
-      if (!isFile(join(dir, ref))) { elog(`ERROR: ${name} SKILL.md references missing ${ref}`); ok = false; }
-    }
-    return ok;
-  }
-
-  if (skills.length === 0) {
-    elog(`ERROR: no skill directories found under ${skillsSrc}`);
+  // ---- preflight: the whole source payload, before any home is touched ----
+  const pre = await preflightPayload(repo);
+  if (pre.errors.length) {
+    for (const e of pre.errors) elog(`ERROR: ${e}`);
+    elog("ERROR: source preflight failed; no skill links were changed");
     return 1;
   }
-  const ctx = { validate: null, known: new Set() };
-  try {
-    const mod = await import(pathToFileURL(join(repo, "tools", "contracts", "validate.mjs")).href);
-    ctx.validate = mod.validateSkillContract;
-    const manifest = JSON.parse(readFileSync(join(repo, "skills.json"), "utf8"));
-    ctx.known = new Set(manifest.skills.map(({ name }) => name));
-  } catch { ctx.validate = () => ["validator unavailable"]; }
-  let failures = false;
-  for (const s of skills) if (!(await validateSkill(s, ctx))) failures = true;
-  if (failures) {
-    elog("ERROR: source preflight failed; no skill links were changed");
+  const skills = pre.skills;
+
+  // Decide the slash-command question up front so the complete plan is known before mutating.
+  if (isDir(join(home, ".claude")) && commands === "ask") {
+    if (stdin && stdin.isTTY) err.write("\nLink slash commands into ~/.claude/commands/ (Claude Code)? [y/N] ");
+    const ans = await readLine(stdin);
+    commands = ans !== null && /^[Yy]$/.test(ans) ? "yes" : "no";
+  }
+
+  // ---- plan: every destination is classified before anything changes ----
+  const commandsSrc = join(repo, "commands");
+  const owned = (target, srcRoot) => target !== null && (under(target, srcRoot) || samePath(target, srcRoot));
+  const plan = []; // { src, dest, dir, action: "skip" | "create" | "relink" | "backup" | "replace-copy" }
+  const conflicts = [];
+  const homes = [".agents", ...HOMES.filter((h) => isDir(join(home, h)))];
+  const classify = (src, dest, isDirectory, srcRoot) => {
+    const st = lstat(dest);
+    if (!st) return plan.push({ src, dest, isDirectory, action: "create" });
+    if (st.isSymbolicLink()) {
+      const t = readLinkSafe(dest);
+      if (t !== null && samePath(t, src) && exists(dest)) return plan.push({ src, dest, isDirectory, action: "skip" });
+      if (owned(t, srcRoot) || !exists(dest)) return plan.push({ src, dest, isDirectory, action: "relink" }); // ours, or dangling
+      if (force) return plan.push({ src, dest, isDirectory, action: "backup" });
+      return conflicts.push(`ERROR: ${dest} is a symlink to ${t}, which this installer did not create.\n       Move it aside, or rerun with --force to create a timestamped backup.`);
+    }
+    if (!isDirectory && isOurCopy(dest, src)) return plan.push({ src, dest, isDirectory, action: "replace-copy" });
+    if (force) return plan.push({ src, dest, isDirectory, action: "backup" });
+    return conflicts.push(`ERROR: ${dest} already exists and is not a symlink.\n       Move it aside, or rerun with --force to create a timestamped backup.`);
+  };
+  for (const h of homes) for (const sname of skills) classify(join(skillsSrc, sname), join(home, h, "skills", sname), true, skillsSrc);
+  const linkCommands = isDir(join(home, ".claude")) && commands === "yes";
+  if (linkCommands) for (const f of pre.commands) classify(join(commandsSrc, f), join(home, ".claude", "commands", f), false, commandsSrc);
+  if (conflicts.length) {
+    elog(conflicts[0]);
+    if (conflicts.length > 1) elog(`       (${conflicts.length - 1} more conflicting destination(s); nothing was changed)`);
     return 1;
   }
 
@@ -187,8 +246,15 @@ export async function runInstall(argv = [], opts = {}) {
   log(`repo: ${repo}`);
   log();
 
-  // ---- linking ----
+  // ---- apply (plan is conflict-free; each step is journaled so a failure rolls back) ----
   class LinkError extends Error {}
+  const journal = [];
+  const backupName = (dest) => {
+    const base = `${dest}.backup.${stamp()}`;
+    let n = base, i = 1;
+    while (lstat(n)) n = `${base}.${i++}`; // exclusive: never clobber an earlier backup
+    return n;
+  };
 
   function makeLink(src, dest, isDirectory) {
     if (!isDirectory && forceCopy) return copyFallback(src, dest);
@@ -205,72 +271,46 @@ export async function runInstall(argv = [], opts = {}) {
   }
 
   function copyFallback(src, dest) {
-    const body = readFileSync(src, "utf8");
-    writeFileSync(dest, `${COPY_MARKER}\n${body}`);
+    writeFileSync(dest, copyBody(readFileSync(src, "utf8")), { flag: "wx" });
   }
 
-  function linkSkill(src, dest, isDirectory = true) {
-    let st = lstat(dest);
-    if (st && !st.isSymbolicLink() && isOurCopy(dest)) { rmSync(dest, { force: true }); st = null; }
-    if (st && !st.isSymbolicLink() && exists(dest)) {
-      if (force) {
-        const backup = `${dest}.backup.${stamp()}`;
-        renameSync(dest, backup);
-        log(`    moved existing ${basename(dest)} to ${backup}`);
-      } else {
-        throw new LinkError(`ERROR: ${dest} already exists and is not a symlink.\n       Move it aside, or rerun with --force to create a timestamped backup.`);
-      }
-    } else if (st && !st.isSymbolicLink()) {
-      // non-symlink that stat() can't see (should not happen); treat as real file
-      throw new LinkError(`ERROR: ${dest} already exists and is not a symlink.\n       Move it aside, or rerun with --force to create a timestamped backup.`);
-    }
-    st = lstat(dest);
-    if (st && st.isSymbolicLink()) {
-      const t = readLinkSafe(dest);
-      if (t !== null && samePath(t, src) && exists(dest)) return; // already correct
+  function apply(step) {
+    const { src, dest, isDirectory, action } = step;
+    if (action === "skip") return;
+    if (action === "backup") {
+      const backup = backupName(dest);
+      renameSync(dest, backup);
+      journal.push({ undo: () => renameSync(backup, dest) });
+      log(`    moved existing ${basename(dest)} to ${backup}`);
+    } else if (action === "relink" || action === "replace-copy") {
+      const prevLink = action === "relink" ? readLinkSafe(dest) : null;
+      const prevBody = action === "replace-copy" ? readFileSync(dest) : null;
       rmSync(dest, { force: true });
+      journal.push({ undo: () => { rmSync(dest, { force: true }); if (prevLink !== null) symlinkSync(prevLink, dest, isDirectory ? (win ? "junction" : "dir") : "file"); else if (prevBody) writeFileSync(dest, prevBody); } });
     }
     makeLink(src, dest, isDirectory);
-  }
-
-  function installHome(h) {
-    const sk = join(home, h, "skills");
-    mkdirSync(sk, { recursive: true });
-    for (const s of skills) linkSkill(join(skillsSrc, s), join(sk, s), true);
-    log(`  linked ${skills.length} skills into ~/${h}/skills/`);
+    journal.push({ undo: () => rmSync(dest, { force: true }) });
   }
 
   try {
-    installHome(".agents");
-    let detected = false;
-    for (const h of HOMES) {
-      if (!isDir(join(home, h))) continue;
-      installHome(h);
-      detected = true;
+    for (const h of homes) {
+      mkdirSync(join(home, h, "skills"), { recursive: true });
+      for (const step of plan.filter((p) => p.dest.startsWith(join(home, h, "skills") + sep))) apply(step);
+      log(`  linked ${skills.length} skills into ~/${h}/skills/`);
     }
-    if (!detected) {
+    if (homes.length === 1) {
       log("  No detected agent-specific home found (.claude/.codex/.gemini/.cursor/.kilocode/.kimi).");
       log("  Canonical skills are available at ~/.agents/skills/.");
     }
-
-    if (isDir(join(home, ".claude"))) {
-      if (commands === "ask") {
-        if (stdin && stdin.isTTY) err.write("\nLink slash commands into ~/.claude/commands/ (Claude Code)? [y/N] ");
-        const ans = await readLine(stdin);
-        commands = ans !== null && /^[Yy]$/.test(ans) ? "yes" : "no";
-      }
-      if (commands === "yes") {
-        const cdir = join(home, ".claude", "commands");
-        mkdirSync(cdir, { recursive: true });
-        const srcDir = join(repo, "commands");
-        const files = readdirSync(srcDir).filter((f) => f.endsWith(".md")).sort();
-        for (const f of files) linkSkill(join(srcDir, f), join(cdir, f), false);
-        log(`  linked ${files.length} Claude Code slash commands into ~/.claude/commands/ (git pull updates them)`);
-      }
+    if (linkCommands) {
+      mkdirSync(join(home, ".claude", "commands"), { recursive: true });
+      for (const step of plan.filter((p) => !p.isDirectory)) apply(step);
+      log(`  linked ${pre.commands.length} Claude Code slash commands into ~/.claude/commands/ (git pull updates them)`);
     }
   } catch (e) {
-    if (e instanceof LinkError) { elog(e.message); return 1; }
-    elog(`ERROR: ${e.message}`);
+    for (const j of journal.reverse()) { try { j.undo(); } catch { /* best effort rollback */ } }
+    elog(e instanceof LinkError ? e.message : `ERROR: ${e.message}`);
+    elog("ERROR: install failed; changes made by this run were rolled back");
     return 1;
   }
 

@@ -1987,18 +1987,26 @@ function buildRolledHtml(html, roll, seed) {
  * storage has no gate until materialize() marks it RESTORED.
  *
  *   newColumn ──▶ PENDING ──stampGate(SHIP)──▶ SHIP
- *                         └─stampGate(HOLD)──▶ HOLD
+ *                    ▲    ├─stampGate(HOLD)──▶ HOLD
+ *                    │    └─markUnaudited────▶ UNAUDITED (busy | refused | error)
+ *                    └──────retryGate──────────────┘
  *   (from storage, no gate) ──markRestored──▶ RESTORED
  *
  * SHIP, HOLD and RESTORED are terminal: a stamped column is never re-stamped
- * and a restored column is never audited (a new click rolls a new column). */
-const GATE = Object.freeze({ PENDING: 'PENDING', SHIP: 'SHIP', HOLD: 'HOLD', RESTORED: 'RESTORED' })
+ * and a restored column is never audited (a new click rolls a new column).
+ * UNAUDITED is NOT a verdict: the gate never judged the column (another audit
+ * held the lock, the column was refused as not self-contained, or the call
+ * failed), so it is never SHIP, never teaches taste, and offers a retry. */
+const GATE = Object.freeze({ PENDING: 'PENDING', SHIP: 'SHIP', HOLD: 'HOLD', UNAUDITED: 'UNAUDITED', RESTORED: 'RESTORED' })
 const GATE_MOVES = Object.freeze({
-  [GATE.PENDING]: Object.freeze([GATE.SHIP, GATE.HOLD]),
+  [GATE.PENDING]: Object.freeze([GATE.SHIP, GATE.HOLD, GATE.UNAUDITED]),
   [GATE.SHIP]: Object.freeze([]),
   [GATE.HOLD]: Object.freeze([]),
+  [GATE.UNAUDITED]: Object.freeze([GATE.PENDING]),
   [GATE.RESTORED]: Object.freeze([])
 })
+/* Why a column is UNAUDITED; the /roll-audit response `kind` minus 'verdict'. */
+const NON_VERDICT = Object.freeze(['busy', 'refused', 'error'])
 
 function gateOf(col) {
   return col && Object.prototype.hasOwnProperty.call(GATE_MOVES, col.gate) ? col.gate : null
@@ -2023,7 +2031,22 @@ function stampGate(col, to, reasons) {
   col.reasons = Array.isArray(reasons) ? reasons : []
 }
 
-/** A column read back from storage (no gate yet) -> RESTORED. */
+/** PENDING -> UNAUDITED: the gate gave no verdict (kind busy | refused | error). */
+function markUnaudited(col, kind, reasons) {
+  if (!NON_VERDICT.includes(kind)) throw new Error(`not a non-verdict kind: ${kind}`)
+  moveGate(col, GATE.UNAUDITED)
+  col.kind = kind
+  col.reasons = Array.isArray(reasons) ? reasons : []
+}
+
+/** UNAUDITED -> PENDING: the user asked to run the gate again. */
+function retryGate(col) {
+  moveGate(col, GATE.PENDING)
+  delete col.kind
+  col.reasons = []
+}
+
+/** A column read back from storage (no gate) -> RESTORED. */
 function markRestored(col) {
   if (gateOf(col) !== null) throw new Error(`Taste Roll column gate cannot move ${col.gate} -> ${GATE.RESTORED}`)
   col.gate = GATE.RESTORED
@@ -2037,6 +2060,14 @@ let pluginCtx = null
  *                noHtml: { message } | undefined } */
 let comparison = null
 let inFlight = false
+/* Audits run one at a time per pane: a second roll's audit waits for the
+ * first instead of hitting the backend's single audit lock ("gate busy"). */
+let auditChain = Promise.resolve()
+let auditing = null /* the column whose audit is running now */
+const waiting = new Set() /* PENDING columns queued behind it */
+/* The pane's ONE polite live region speaks only this: the latest column
+ * change. Re-rendering with the same text changes no DOM, so nothing repeats. */
+let announcement = ''
 
 function storageKey(cwd) { return `roll:${cwd || '(detached)'}` }
 
@@ -2300,37 +2331,128 @@ async function grantFor(cwd) {
 
 /* ---- per-column gate (R2) --------------------------------------------------
  * The column's exact srcdoc goes to this plugin's own backend namespace; the
- * verdict comes back bound to evidence. Fail closed: missing REST, busy gate,
- * transport error or a malformed response all stamp a visible HOLD. */
+ * verdict comes back bound to evidence. Fail closed: nothing but an explicit
+ * SHIP verdict ever stamps SHIP. A response that is not a verdict (busy gate,
+ * refused column, transport error, missing REST, malformed body) leaves the
+ * column UNAUDITED with its reason and a Retry, never a terminal HOLD, and
+ * never teaches taste. */
+
+/** The response's kind: 'verdict' | 'busy' | 'refused' | 'error'. A backend
+ *  that sends `kind` is believed for the non-verdict kinds; a claimed verdict
+ *  must still carry one. An older backend without `kind` is inferred from the
+ *  messages its fail-closed _hold() writes. */
+function auditKind(res) {
+  if (!res || typeof res !== 'object') return 'error'
+  const verdict = String(res.verdict || '')
+  const isShip = verdict === GATE.SHIP && res.ok === true
+  const isHold = verdict === GATE.HOLD
+  if (res.kind !== undefined && res.kind !== null) {
+    if (NON_VERDICT.includes(res.kind)) return res.kind
+    if (res.kind === 'verdict' && (isShip || isHold)) return 'verdict'
+    return 'error' /* unknown kind, or a "verdict" with no valid verdict */
+  }
+  if (isShip) return 'verdict'
+  const first = Array.isArray(res.hold_reasons) && res.hold_reasons.length ? String(res.hold_reasons[0]) : ''
+  const said = [res.reason, res.error, first].filter((x) => typeof x === 'string' && x)
+  if (said.some((x) => /^gate busy\b/i.test(x))) return 'busy'
+  if (said.some((x) => /^column is not self-contained\b/i.test(x))) return 'refused'
+  if (isHold && res.error !== undefined && res.error !== null) return 'error'
+  if (isHold) return 'verdict'
+  return 'error'
+}
+
+/** Why a non-verdict response gave no verdict, for the column's stamp. */
+function nonVerdictReasons(res, kind) {
+  const r = res && typeof res === 'object' ? res : {}
+  const said = [r.reason, r.error].find((x) => typeof x === 'string' && x)
+  if (said) return [said]
+  if (Array.isArray(r.hold_reasons) && r.hold_reasons.length) return r.hold_reasons.map(String)
+  return [kind === 'busy' ? 'gate busy: another roll audit is running' : 'gate returned no valid verdict']
+}
+
+function columnIndex(col) {
+  return comparison && Array.isArray(comparison.columns) ? comparison.columns.indexOf(col) : -1
+}
+
+/** Say one column's change through the pane's live region (not per column). */
+function announceColumn(col) {
+  const i = columnIndex(col)
+  if (i < 0) return
+  const g = gateOf(col)
+  const why = (col.reasons || []).slice(0, 1).join('')
+  const n = `Roll ${i + 1}`
+  if (g === GATE.SHIP) announcement = `${n}: SHIP, gate passed.`
+  else if (g === GATE.HOLD) announcement = `${n}: HOLD${why ? `, ${why}` : ''}.`
+  else if (g === GATE.UNAUDITED) announcement = `${n}: ${NOT_VERDICT_LABEL[col.kind] || 'not audited'}, no verdict${why ? ` (${why})` : ''}. Retry is available.`
+  else if (g === GATE.PENDING) announcement = `${n}: gate running.`
+}
+
+/** Queue one PENDING column's audit behind any audit already running. */
 async function auditColumn(col, fileLabel) {
   if (gateOf(col) !== GATE.PENDING) throw new Error(`auditColumn needs a PENDING column, got ${gateOf(col)}`)
+  if (auditing) waiting.add(col)
   openPane() /* show the pending state immediately */
-  const rest = pluginCtx && typeof pluginCtx.rest === 'function' ? pluginCtx.rest.bind(pluginCtx) : null
-  if (!rest) {
-    stampGate(col, GATE.HOLD, ['gate unavailable: plugin REST missing (install/enable the tastecheck-hermes agent half)'])
-    openPane()
-    return
-  }
-  let stamp
+  const run = auditChain.then(() => runAudit(col, fileLabel))
+  auditChain = run.catch(() => {})
+  return run
+}
+
+async function runAudit(col, fileLabel) {
+  const waited = waiting.delete(col)
+  if (gateOf(col) !== GATE.PENDING) return
+  auditing = col
   try {
-    const res = await rest('/roll-audit', {
-      method: 'POST',
-      body: { html: col.srcdoc, label: `s${col.seed} ${col.roll.ref}/${col.roll.vibe}/${col.roll.mode}/${col.roll.sig} — ${fileLabel}` },
-      timeoutMs: 300000
-    })
-    stamp = gateStampFor(res)
-    /* A real HOLD verdict (not a transport or fail-closed HOLD) is weak
-     * negative taste signal for this roll's faces. */
-    if (taste && res && res.verdict === GATE.HOLD) taste.gateHold(col.roll)
-  } catch (err) {
-    stamp = [GATE.HOLD, [`gate unreachable: ${(err && err.message) || err}`]]
+    if (waited) openPane() /* "waiting" -> "auditing" */
+    await auditNow(col, fileLabel)
+  } finally {
+    auditing = null
   }
-  stampGate(col, stamp[0], stamp[1])
+}
+
+async function auditNow(col, fileLabel) {
+  const rest = pluginCtx && typeof pluginCtx.rest === 'function' ? pluginCtx.rest.bind(pluginCtx) : null
+  let kind
+  let stamp
+  if (!rest) {
+    kind = 'error'
+    stamp = ['gate unavailable: plugin REST missing (install/enable the tastecheck-hermes agent half)']
+  } else {
+    try {
+      const res = await rest('/roll-audit', {
+        method: 'POST',
+        body: { html: col.srcdoc, label: `s${col.seed} ${col.roll.ref}/${col.roll.vibe}/${col.roll.mode}/${col.roll.sig} — ${fileLabel}` },
+        timeoutMs: 300000
+      })
+      kind = auditKind(res)
+      stamp = kind === 'verdict' ? gateStampFor(res) : nonVerdictReasons(res, kind)
+    } catch (err) {
+      kind = 'error'
+      stamp = [`gate unreachable: ${(err && err.message) || err}`]
+    }
+  }
+  if (gateOf(col) !== GATE.PENDING) return
+  if (kind === 'verdict') {
+    stampGate(col, stamp[0], stamp[1])
+    /* Only a real HOLD verdict is (weak) negative taste signal for this roll's
+     * faces; busy, refused and error responses never reach the learner. */
+    if (taste && stamp[0] === GATE.HOLD) taste.gateHold(col.roll)
+  } else {
+    markUnaudited(col, kind, stamp)
+  }
+  announceColumn(col)
   openPane() /* re-render with the stamp; the column stays visible either way */
 }
 
-/** Map one /roll-audit response to [stamp, reasons]. Fail closed: only an
- *  explicit SHIP with ok === true is SHIP; anything else is a HOLD. */
+/** Retry the gate on an UNAUDITED column (the column's Retry button). */
+function retryColumn(col) {
+  if (gateOf(col) !== GATE.UNAUDITED || columnIndex(col) < 0) return
+  retryGate(col)
+  announceColumn(col)
+  void auditColumn(col, comparison.file)
+}
+
+/** Map one VERDICT /roll-audit response to [stamp, reasons]. Fail closed: only
+ *  an explicit SHIP with ok === true is SHIP; anything else is a HOLD. */
 function gateStampFor(res) {
   const verdict = res && typeof res === 'object' ? String(res.verdict || '') : ''
   if (verdict === GATE.SHIP && res.ok === true) {
@@ -2488,6 +2610,7 @@ async function switchSurface(rel) {
       seamAbsent: false,
       candidates: undefined
     }
+    announcement = ''
     persistComparison()
     openPane()
     switched = true
@@ -2521,8 +2644,19 @@ function ColumnFrame(props) {
 const STAMP_STYLE = {
   SHIP: { background: '#0c6b52', color: '#fff', padding: '.1rem .45rem', borderRadius: '.35rem', fontWeight: 700, fontSize: '.72rem', letterSpacing: '.04em' },
   HOLD: { background: '#bd3d10', color: '#fff', padding: '.1rem .45rem', borderRadius: '.35rem', fontWeight: 700, fontSize: '.72rem', letterSpacing: '.04em' },
-  PENDING: { background: '#555', color: '#fff', padding: '.1rem .45rem', borderRadius: '.35rem', fontWeight: 600, fontSize: '.72rem', letterSpacing: '.04em' }
+  PENDING: { background: '#555', color: '#fff', padding: '.1rem .45rem', borderRadius: '.35rem', fontWeight: 600, fontSize: '.72rem', letterSpacing: '.04em' },
+  /* Not a verdict: an outline, not a fill, so it never reads as SHIP or HOLD. */
+  UNAUDITED: { background: 'transparent', color: 'inherit', border: '1.5px dashed currentColor', padding: '.05rem .4rem', borderRadius: '.35rem', fontWeight: 700, fontSize: '.72rem', letterSpacing: '.04em' }
 }
+/* The stamp text for each non-verdict kind. None is a verdict word. */
+const NOT_VERDICT_LABEL = Object.freeze({ busy: 'GATE BUSY', refused: 'NOT AUDITABLE', error: 'NOT AUDITED' })
+const NOT_VERDICT_NOTE = Object.freeze({
+  busy: 'another audit held the gate, so this column has no verdict yet',
+  refused: 'the gate cannot audit this column as it stands',
+  error: 'the gate gave no verdict'
+})
+/* Visually hidden but read by screen readers (the pane's one live region). */
+const SR_ONLY = { position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 }
 
 /* ---- glyphs ---------------------------------------------------------------
  * The composer row is all 14px single-colour line icons (codicons). The Taste
@@ -2585,6 +2719,9 @@ function aimColumn(col, reasonId) {
   if (!taste || !col || (col.rating !== 0 && col.rating !== 1) || col.reason) return
   col.reason = reasonId
   taste.aim(col.roll, col.rating, reasonId)
+  const r = REASONS.find((x) => x.id === reasonId)
+  const i = columnIndex(col)
+  if (i >= 0) announcement = `Roll ${i + 1}: ${col.rating === 1 ? 'kept' : 'passed'} for the ${r ? r.label.toLowerCase() : 'look'}, noted.`
   persistComparison()
   openPane()
 }
@@ -2642,7 +2779,7 @@ function FeedbackRow(props) {
     }, r.label)))
   } else if (col.reason) {
     const r = REASONS.find((x) => x.id === col.reason)
-    kids.push(h('span', { key: 'why', role: 'status', style: { fontSize: '.78rem' } },
+    kids.push(h('span', { key: 'why', style: { fontSize: '.78rem' } },
       `${kept ? 'Kept' : 'Passed'} for the ${r ? r.label.toLowerCase() : 'look'} — noted.`))
   }
   return h('div', { role: 'group', 'aria-label': `Feedback on roll ${index + 1}`, style: { display: 'flex', gap: '.35rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '.35rem' } }, kids)
@@ -2663,7 +2800,7 @@ function LearningStrip() {
     ? `Learning from ${st.ratings} rating${st.ratings === 1 ? '' : 's'}${themeNote}${lookNote} · kept: tuned rolls ${pct(st.learned)}, random rolls ${pct(st.random)}${leaning.length ? ` · leaning ${leaning.join(' / ')}` : ''}`
     : 'Keep or pass each roll and the next ones lean your way. One roll in ten stays random to check it is working.'
   return h('div', { style: { display: 'flex', gap: '.6rem', alignItems: 'center', flexWrap: 'wrap', padding: '.3rem .8rem', fontSize: '.72rem', borderBottom: '1px solid var(--line, #ddd)' } },
-    h('span', { role: 'status', style: {} }, text),
+    h('span', null, text),
     st.ratings || st.theme || st.looks
       ? h('button', {
           type: 'button',
@@ -2688,23 +2825,33 @@ function ColumnHeader(props) {
       h('span', { style: {} }, `${col.roll.ref} · ${col.roll.vibe} · ${col.roll.mode} · ${col.roll.sig}${col.roll.field ? ` · ${fieldLabel(col.roll.field)} colours` : ''}`))
   ]
   const gate = gateOf(col)
+  /* No live region here: the pane's one live region announces the column that
+   * changed, so a re-render never re-reads every stamp. */
+  const row = (align, ...parts) => h('div', { key: 'stamp', style: { display: 'flex', gap: '.45rem', alignItems: align, marginTop: '.15rem', flexWrap: 'wrap' } }, ...parts)
+  const note = (text) => h('span', { style: { fontSize: '.78rem' } }, text)
   if (gate === GATE.SHIP) {
-    kids.push(h('div', { key: 'stamp', role: 'status', 'aria-live': 'polite', style: { display: 'flex', gap: '.45rem', alignItems: 'center', marginTop: '.15rem' } },
-      h('span', { style: STAMP_STYLE.SHIP }, 'SHIP'),
-      h('span', { style: { fontSize: '.78rem' } }, 'gate passed')))
+    kids.push(row('center', h('span', { style: STAMP_STYLE.SHIP }, 'SHIP'), note('gate passed')))
   } else if (gate === GATE.HOLD) {
-    kids.push(h('div', { key: 'stamp', role: 'status', 'aria-live': 'polite', style: { display: 'flex', gap: '.45rem', alignItems: 'baseline', marginTop: '.15rem', flexWrap: 'wrap' } },
-      h('span', { style: STAMP_STYLE.HOLD }, 'HOLD'),
-      h('span', { style: { fontSize: '.78rem' } }, (col.reasons || []).slice(0, 2).join(' · ') || 'held')))
+    kids.push(row('baseline', h('span', { style: STAMP_STYLE.HOLD }, 'HOLD'),
+      note((col.reasons || []).slice(0, 2).join(' · ') || 'held')))
+  } else if (gate === GATE.UNAUDITED) {
+    const why = (col.reasons || []).slice(0, 2).join(' · ')
+    kids.push(row('center',
+      h('span', { style: STAMP_STYLE.UNAUDITED }, NOT_VERDICT_LABEL[col.kind] || NOT_VERDICT_LABEL.error),
+      note(`${NOT_VERDICT_NOTE[col.kind] || NOT_VERDICT_NOTE.error}${why ? `: ${why}` : ''}`),
+      h('button', {
+        key: 'retry', type: 'button',
+        'aria-label': `Retry the gate on roll ${index + 1}`,
+        style: { ...FEEDBACK_BTN, borderStyle: 'solid' },
+        onClick: (e) => { e.preventDefault(); retryColumn(col) }
+      }, h(Glyph, { name: 'refresh' }), 'Retry')))
   } else if (gate === GATE.RESTORED) {
-    kids.push(h('div', { key: 'stamp', role: 'status', 'aria-live': 'polite', style: { display: 'flex', gap: '.45rem', alignItems: 'center', marginTop: '.15rem' } },
-      h('span', { style: STAMP_STYLE.PENDING }, 'GATE —'),
-      h('span', { style: { fontSize: '.78rem' } }, 'not audited this session (click Taste Roll to re-roll + gate)')))
+    kids.push(row('center', h('span', { style: STAMP_STYLE.PENDING }, 'GATE —'),
+      note('not audited this session (click Taste Roll to re-roll + gate)')))
   } else {
     /* PENDING — and, fail closed, any unknown gate value: never a SHIP stamp. */
-    kids.push(h('div', { key: 'stamp', role: 'status', 'aria-live': 'polite', style: { display: 'flex', gap: '.45rem', alignItems: 'center', marginTop: '.15rem' } },
-      h('span', { style: STAMP_STYLE.PENDING }, 'GATE…'),
-      h('span', { style: { fontSize: '.78rem' } }, 'auditing this column')))
+    kids.push(row('center', h('span', { style: STAMP_STYLE.PENDING }, 'GATE…'),
+      note(waiting.has(col) ? 'waiting for the gate (one audit runs at a time)' : 'auditing this column')))
   }
   kids.push(h(FeedbackRow, { key: 'feedback', col, index }))
   return h('div', { style: { padding: '.45rem .7rem', fontSize: '.78rem', fontWeight: 600, borderBottom: '1px solid var(--line, #ddd)' } }, kids)
@@ -2775,7 +2922,7 @@ function renderPane() {
       h(ColumnHeader, { col, index: i }),
       h(ColumnFrame, { label: `Roll ${i + 1}`, srcdoc: col.srcdoc })))
   })
-  return h('div', { style: { display: 'flex', flexDirection: 'column', height: '100%' } },
+  return h('div', { style: { display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' } },
     h('div', { style: { padding: '.5rem .8rem', fontSize: '.8rem', borderBottom: '1px solid var(--line, #ddd)', display: 'flex', gap: '1rem', alignItems: 'baseline' } },
       h('strong', null, 'Taste Roll'),
       h('span', { style: {} }, `${cur.file} — ${cur.why || 'your surface'}`),
@@ -2784,7 +2931,10 @@ function renderPane() {
       ? h(SurfacePicker, { key: 'surface-picker', files: cur.candidates, current: cur.file })
       : null,
     h(LearningStrip, { key: 'learning' }),
-    h('div', { style: { display: 'flex', flex: '1 1 auto', overflowX: 'auto', height: '100%' } }, kids))
+    h('div', { style: { display: 'flex', flex: '1 1 auto', overflowX: 'auto', height: '100%' } }, kids),
+    /* The pane's ONE live region: only the latest column change, so a
+     * re-render that changes nothing else is never re-announced. */
+    h('div', { key: 'live', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true', style: SR_ONLY }, announcement))
 }
 
 /** The pane reads live module state; the original HTML + built column srcdocs
@@ -3064,7 +3214,7 @@ function registerLookRoll(ctx) {
 /* ---- registration --------------------------------------------------------- */
 
 /* Test seam for the column gate machine (the host only reads the default export). */
-export const __columnGate = Object.freeze({ GATE, GATE_MOVES, gateOf, newColumn, stampGate, markRestored, gateStampFor })
+export const __columnGate = Object.freeze({ GATE, GATE_MOVES, NON_VERDICT, gateOf, newColumn, stampGate, markUnaudited, retryGate, markRestored, gateStampFor, auditKind })
 /* Test seam for the theme merge. */
 export const __theme = Object.freeze({ RF_ON, PRESETS: RF.PRESETS, FIELDS: FACES.field, fieldCss, nearestField, fieldOfTasteEvent, buildRolledHtml, contrast: RF.contrast })
 /* Test seam for the look roll. */

@@ -21,4 +21,4 @@ Three laws:
 5. If the audit could not run (no Node >=22 / no Chrome), say so: the verdict is **HOLD (not run)**, not SHIP.
 
 `tastecheck_profile` (read-only) shows template tells the user keeps on purpose; they only change template-tell judgments.
-The full 20-skill pack (color, typography, spacing, a11y, deslop…) installs via the Tastecheck CLI (`tastecheck install`), outside this plugin.
+The full 20-skill pack (color, typography, spacing, a11y, deslop…) installs outside this plugin with the repository's `install.sh`: `git clone https://github.com/KyaniteLabs/tastecheck && ./tastecheck/install.sh`.

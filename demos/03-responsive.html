@@ -1,66 +1,55 @@
-<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>responsive</title><style>
-/* ============================================================================
-   responsive-layout — intrinsic patterns. Mostly breakpoint-free. Mobile-first.
-   Pair with web-typography, component-states, deslop-ui.
-   ========================================================================== */
-
-/* Fluid container: never wider than viewport, capped, centered */
-.container { width: min(100% - 2rem, 72rem); margin-inline: auto; }
-
-/* Auto-fit card grid — wraps with NO media queries */
-.grid-auto {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
-  gap: 1.5rem;
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Responsive layout demo | TasteCheck</title>
+<style>
+:root {
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --color-bg: #f8f7f4;
+  --color-surface-1: #eef2f7;
+  --color-text: #18181b;
+  --color-border-control: #64748b;
+  --color-focus: #1d4ed8;
+  --radius-card: 8px;
 }
-
-/* Sidebar + content; collapses to one column intrinsically */
-.with-sidebar { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+* { box-sizing: border-box; }
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--color-bg); color: var(--color-text); margin: 0; padding-block: var(--space-5); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.skip { position: absolute; inset-inline-start: .5rem; inset-block-start: -4rem; background: #111; color: #fff; padding: .6rem 1rem; text-decoration: none; }
+.skip:focus { inset-block-start: .5rem; }
+.container { width: min(100% - var(--space-5), 72rem); margin-inline: auto; }
+.stack > * + * { margin-block-start: var(--stack-gap, var(--space-4)); }
+.grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: var(--space-5); }
+.with-sidebar { display: flex; flex-wrap: wrap; gap: var(--space-5); }
 .with-sidebar > .sidebar { flex: 1 1 16rem; }
 .with-sidebar > .content { flex: 999 1 60%; min-width: 0; }
-
-/* Switcher: N columns above ~40rem, 1 below — no query */
-.switcher { display: flex; flex-wrap: wrap; gap: 1rem; }
-.switcher > * { flex-grow: 1; flex-basis: calc((40rem - 100%) * 999); min-width: 0; }
-
-/* Stack: vertical rhythm between flow children */
-.stack > * + * { margin-block-start: var(--stack-gap, 1rem); }
-
-/* Cluster: wrapping group, even gaps (tags, button rows) */
-.cluster { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-
-/* Media never overflows; reserve space to avoid CLS */
-img, video, svg { max-width: 100%; height: auto; }
-.media-16x9 { aspect-ratio: 16 / 9; object-fit: cover; width: 100%; }
-
-/* Full-height that respects mobile browser chrome */
-.full-height { min-height: 100svh; }   /* not 100vh */
-
-/* Container-query component: card goes horizontal when its slot is wide */
-.card-wrap { container-type: inline-size; }
-.card { display: grid; gap: 1rem; }
-@container (min-width: 28rem) {
-  .card { grid-template-columns: 8rem 1fr; align-items: start; }
-}
-
-/* A breakpoint ONLY where content needs a shape change (mobile-first) */
-.page { display: grid; gap: 1.5rem; }
-@media (min-width: 48em) {
-  .page { grid-template-columns: 2fr 1fr; }
-}
-
-/* Debug helper: uncomment to find overflow source
-* { outline: 1px solid red; } */
-body{font-family:system-ui;margin:0}.box{background:#dce3f0;border:1px solid #9bb;padding:1rem;border-radius:8px}h1{padding:1rem}.skip{position:absolute;left:.5rem;top:-4rem;background:#111;color:#fff;padding:.6rem}.skip:focus{top:.5rem}</style></head><body>
-<a class=skip href=#main>Skip to responsive demo</a><main id=main tabindex=-1>
-<h1>responsive-layout demo</h1>
-<div class=container><div class=grid-auto>
-<div class=box>card 1</div>
-<div class=box>card 2</div>
-<div class=box>card 3</div>
-<div class=box>card 4</div>
-<div class=box>card 5</div>
-<div class=box>card 6</div>
-</div></div>
-<div class=container style="margin-top:1rem"><div class=with-sidebar><div class="sidebar box">sidebar</div><div class="content box">content area (min-width:0 prevents overflow)</div></div></div>
-</main></body></html>
+img, video { max-width: 100%; height: auto; }
+.box { background: var(--color-surface-1); border: 1px solid var(--color-border-control); padding: var(--space-4); border-radius: var(--radius-card); }
+h1 { margin: 0; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to responsive demo</a>
+<main id="main" tabindex="-1" class="container stack">
+  <p><a href="index.html">← All demos</a></p>
+  <h1>responsive-layout demo</h1>
+  <div class="grid-auto">
+    <div class="box">card 1</div>
+    <div class="box">card 2</div>
+    <div class="box">card 3</div>
+    <div class="box">card 4</div>
+    <div class="box">card 5</div>
+    <div class="box">card 6</div>
+  </div>
+  <div class="with-sidebar">
+    <div class="sidebar box">sidebar</div>
+    <div class="content box">content area (<code>min-width: 0</code> prevents overflow at narrow widths)</div>
+  </div>
+</main>
+</body>
+</html>

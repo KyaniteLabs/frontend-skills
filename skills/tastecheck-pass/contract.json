@@ -2,14 +2,94 @@
   "schema_version": 1,
   "skill": "tastecheck-pass",
   "class": "gate",
-  "trigger": {"positive": ["A finished frontend artifact needs an evidence-backed ship decision.", "A pipeline report must aggregate specialist self-checks, browser evidence, and provenance."], "negative": ["The artifact is still at the direction or implementation stage.", "The request asks for taste feedback without a defined spec and measurable evidence."], "adjacent_skills": ["a11y-pass", "deslop-ui", "humanize-copy"]},
-  "exclusions": ["Never infer execution from a file existing or a claimed checkmark.", "Never turn missing required measurement into n/a without a valid subject-absence reason.", "Never let report presentation alter canonical evidence rows, measurements, skips, or verdict."],
-  "inputs": {"required": ["real artifact input", "design-system or inferred-system artifact", "closed check-catalog ledger", "applicable self-check evidence", "browser/measured evidence"], "optional": ["fix log", "screenshots", "console trace", "accessibility auditor output"]},
-  "outputs": {"primary": "fail-closed evidence ledger with a deterministic verdict and actionable gate report", "artifacts": ["canonical one-row-per-check ledger", "hashed artifact and provenance receipt", "deterministic execution report with distinct failed checks", "linked presentation report", "verdict and remediation list"], "handoff_fields": ["skill", "check_id", "status", "reason", "remediation", "evidence", "provenance"]},
-  "stop_conditions": ["Fail when the required spec is absent or the artifact was not built to it.", "Fail when the closed catalog is incomplete or any required evidence row is missing, forged, duplicated, unknown, or contradictory.", "Fail when browser, cold-load, keyboard, zoom, theme, or reduced-motion evidence is required but absent.", "Fail when evidence, artifact, or provenance hashes do not verify; optional n/a requires proof that its named subject is absent."],
-  "handoff": {"receives_from": ["a11y-pass", "cognitive-a11y", "i18n-ready", "deslop-ui", "humanize-copy", "art-direction", "component-states", "data-viz", "empty-states", "form-ux", "micro-motion"], "sends_to": []},
+  "trigger": {
+    "positive": [
+      "A finished frontend artifact needs an evidence-backed ship decision.",
+      "A pipeline report must aggregate specialist self-checks, browser evidence, and provenance."
+    ],
+    "negative": [
+      "The artifact is still at the direction or implementation stage.",
+      "The request asks for taste feedback without a defined spec and measurable evidence."
+    ],
+    "adjacent_skills": [
+      "a11y-pass",
+      "deslop-ui",
+      "humanize-copy"
+    ]
+  },
+  "exclusions": [
+    "Never infer execution from a file existing or a claimed checkmark.",
+    "Never turn missing required measurement into n/a without a valid subject-absence reason.",
+    "Never let report presentation alter canonical evidence rows, measurements, skips, or verdict."
+  ],
+  "inputs": {
+    "required": [
+      "real artifact input",
+      "design-system or inferred-system artifact",
+      "closed check-catalog ledger",
+      "applicable self-check evidence",
+      "browser/measured evidence"
+    ],
+    "optional": [
+      "fix log",
+      "screenshots",
+      "console trace",
+      "accessibility auditor output"
+    ]
+  },
+  "outputs": {
+    "primary": "fail-closed evidence ledger with a deterministic verdict and actionable gate report",
+    "artifacts": [
+      "canonical one-row-per-check ledger",
+      "hashed artifact and provenance receipt",
+      "deterministic execution report with distinct failed checks",
+      "linked presentation report",
+      "verdict and remediation list"
+    ],
+    "handoff_fields": [
+      "skill",
+      "check_id",
+      "status",
+      "reason",
+      "remediation",
+      "evidence",
+      "provenance"
+    ]
+  },
+  "stop_conditions": [
+    "Fail when the required spec is absent or the artifact was not built to it.",
+    "Fail when the closed catalog is incomplete or any required evidence row is missing, forged, duplicated, unknown, or contradictory.",
+    "Fail when browser, cold-load, keyboard, zoom, theme, or reduced-motion evidence is required but absent.",
+    "Fail when evidence, artifact, or provenance hashes do not verify; optional n/a requires proof that its named subject is absent."
+  ],
+  "handoff": {
+    "receives_from": [
+      "a11y-pass",
+      "art-direction",
+      "cognitive-a11y",
+      "component-states",
+      "data-viz",
+      "deslop-ui",
+      "empty-states",
+      "form-ux",
+      "humanize-copy",
+      "i18n-ready",
+      "improve-existing-website",
+      "micro-motion"
+    ],
+    "sends_to": []
+  },
   "self_check_shape": "ledger_with_verdict",
-  "required_evidence_fields": ["status", "reason", "remediation", "evidence", "provenance"],
-  "context_budget": {"skill_md_max_tokens": 5000, "resource_max_tokens": 6000},
+  "required_evidence_fields": [
+    "status",
+    "reason",
+    "remediation",
+    "evidence",
+    "provenance"
+  ],
+  "context_budget": {
+    "skill_md_max_tokens": 5000,
+    "resource_max_tokens": 6000
+  },
   "notes": "Canonical rows and verdict are deterministic. The pasteable gate-audit asset is a cold-load heuristic; release eligibility comes only from the hashed one-row-per-ID ledger runner. The runner freezes applicable subject inventory, derives status from complete check-specific observations, binds reviews to check/rubric/artifact/evidence digests, and verifies the entry dependency closure. Three same-brief runs may vary their response architecture, visual-decision framing, and prose voice only when the linked report preserves every canonical fact, distinct failure, measurement, skip reason, provenance, and authoritative verdict. A single undifferentiated ledger is incomplete."
 }

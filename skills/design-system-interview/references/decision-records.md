@@ -25,9 +25,15 @@ veto/redirect. Faster and produces real decisions.
 "A bit of both," "modern but friendly," "minimal but bold" all average out to nothing.
 **Consequence:** force a pole on each axis; treat "both" as a non-answer to push on.
 
-### MP-5 · Abstention is permission to be bold, not average
-When the user doesn't care, resolving to the safe default produces slop. **Consequence:**
-decide *boldly* and announce it for veto; never resolve indecision toward the mean.
+### MP-5 · Abstention never resolves to the generic mean
+When a user explicitly delegates a choice ("you pick"), resolving to the safe generic default
+produces slop. **Consequence:** distinguish the two abstention modes cleanly (aligned with
+`interview-contract.generated.md`):
+- **Interactive explicit delegation ("you pick"):** commit to a specific, distinctive,
+  brief-grounded direction and announce it aloud for veto.
+- **Unanswered / headless dimension:** record the least-risk credible recommendation tied to
+  evidence and mark the spec `approval-ready` (pending confirmation) rather than claiming
+  silent approval.
 
 ### MP-6 · Decisions must become machine-usable tokens
 A direction in prose doesn't propagate. **Consequence:** emit DESIGN-SYSTEM.md + a
@@ -52,9 +58,12 @@ actually reaches the code.
 - **Why (MP-2):** the two biggest slop tells. **Apply:** one anchor hue (not five
   pastels, not indigo→violet); a real display face (not Inter/Roboto).
 
-### DR-5 · Decide boldly on abstention
-- **Why (MP-5):** mean-seeking = slop. **Apply:** commit to a specific, slightly
-  unexpected direction and announce for veto.
+### DR-5 · Explicit abstention vs. headless pending confirmation
+- **Why (MP-5):** mean-seeking = slop, and silent unconfirmed assumptions hide risk.
+- **Apply:** on explicit interactive abstention ("you pick"), commit to a specific,
+  distinctive choice and announce it for veto; when a dimension is unanswered in a headless
+  run, recommend the least-risk credible stance with evidence and hold status at
+  `approval-ready` until confirmed.
 
 ### DR-6 · Emit tokens, hand off
 - **Why (MP-6):** propagate the commitment. **Apply:** DESIGN-SYSTEM.md + primitive/

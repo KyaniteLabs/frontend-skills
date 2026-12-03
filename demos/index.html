@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TasteCheck — Live Demos &amp; Craft Exemplars</title>
+<meta name="description" content="Interactive skill demos, before/after proof builds, and the flagship dense tactile hardware-instrument workstation exemplar.">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: oklch(18% .008 122);
+  --surface: oklch(23% .010 122);
+  --recessed: oklch(14% .006 122);
+  --ink: oklch(95% .012 106);
+  --muted: oklch(76% .020 116);
+  --line: oklch(38% .016 122);
+  --line-ctrl: oklch(62% .024 120);
+  --accent: oklch(91% .145 113);
+  --on-accent: oklch(18% .008 122);
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { overflow-x: clip; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.6 var(--font-body); }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.skip { position: absolute; inset-inline-start: 1rem; inset-block-start: -4rem; background: var(--accent); color: var(--on-accent); padding: .6rem 1rem; font-weight: 700; text-decoration: none; }
+.skip:focus { inset-block-start: 1rem; }
+.wrap { width: min(100% - 2.5rem, 68rem); margin-inline: auto; }
+header { border-bottom: 1px solid var(--line); padding-block: 1.25rem; }
+.head-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.brand { font: 700 1.25rem/1.2 var(--font-display); text-decoration: none; }
+.nav { display: flex; gap: 1.25rem; flex-wrap: wrap; font: 600 .875rem/1.4 var(--font-mono); }
+.nav a { min-height: 2.75rem; display: inline-flex; align-items: center; text-decoration: none; color: var(--muted); }
+.nav a:hover { color: var(--ink); }
+main { padding-block: clamp(2.5rem, 1.5rem + 3vw, 4.5rem); display: grid; gap: 2.5rem; }
+.intro h1 { margin: .4rem 0 .8rem; font: 700 clamp(2rem, 1.4rem + 2.5vw, 3.25rem)/1.05 var(--font-display); max-width: 18ch; }
+.intro p { margin: 0; color: var(--muted); max-width: 60ch; }
+.kicker { font: 600 .8rem/1.3 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin: 0; }
+.flagship { display: grid; gap: 1rem; padding: 1.5rem; background: var(--surface); border: 1px solid var(--line-ctrl); border-inline-start: 4px solid var(--accent); border-radius: 8px; }
+.flagship h2 { margin: 0; font: 700 1.6rem/1.15 var(--font-display); }
+.flagship p { margin: 0; color: var(--muted); max-width: 62ch; }
+.btn { justify-self: start; display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .6rem 1.15rem; border-radius: 4px; background: var(--accent); color: var(--on-accent); font: 700 .95rem/1.2 var(--font-body); text-decoration: none; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 1rem; }
+.card { display: flex; flex-direction: column; gap: .5rem; padding: 1.25rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+.card:hover { border-color: var(--accent); }
+.card .idx { font: 600 .78rem/1 var(--font-mono); color: var(--accent); font-variant-numeric: tabular-nums; }
+.card h3 { margin: 0; font: 700 1.15rem/1.25 var(--font-display); }
+.card p { margin: 0; color: var(--muted); font-size: .92rem; }
+.card .go { margin-top: auto; padding-top: .6rem; font: 600 .85rem/1.2 var(--font-mono); color: var(--ink); }
+footer { border-top: 1px solid var(--line); padding-block: 1.5rem; color: var(--muted); font-size: .875rem; }
+@media (forced-colors: active) {
+  .flagship, .card, .btn { border: 1px solid CanvasText; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to demos</a>
+<header>
+  <div class="wrap head-row">
+    <a class="brand" href="../index.html">TasteCheck</a>
+    <nav class="nav" aria-label="Primary">
+      <a href="../index.html">Home</a>
+      <a href="../samples/index.html">Gallery (8)</a>
+      <a href="../tasteroll.html">TasteRoll</a>
+      <a href="index.html" aria-current="page">Demos</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <section class="intro">
+    <p class="kicker">Live skill demos &amp; exemplars</p>
+    <h1>Measured HTML demos, zero mockups.</h1>
+    <p>Every demo below exercises TasteCheck's canonical tokens, state contracts, and 2026 craftsmanship standards directly in the browser.</p>
+  </section>
+
+  <section class="flagship" aria-labelledby="flagship-title">
+    <p class="kicker">2026 Craftsmanship Flagship · Anti-Over-Simplification Exemplar</p>
+    <h2 id="flagship-title">Pro-Tool Hardware Instrument Workstation</h2>
+    <p>Built to prove TasteCheck never flattens dense pro-tools into sparse generic cards: tactile recessed wells, concentric border-radius math, knurled gain fader synced to a proportional SVG vernier scale, 4-row LED peak/phase matrix, tabular-nums telemetry with thin-space unit kerning, anchored calibration popover, and thumb-zone mobile modal escape.</p>
+    <a class="btn" href="pro-tool-instrument.html">Open Pro-Tool Instrument Demo →</a>
+  </section>
+
+  <section aria-labelledby="grid-title">
+    <h2 id="grid-title" class="kicker" style="margin-bottom:1rem">Core skill harnesses &amp; before/after builds</h2>
+    <div class="grid">
+      <a class="card" href="skill-integration.html">
+        <span class="idx">00 / FULL HARNESS</span>
+        <h3>Skill Integration Harness</h3>
+        <p>All 20 skills wired on one interactive operations page with light, dark, and high-contrast modes.</p>
+        <span class="go">Open harness →</span>
+      </a>
+      <a class="card" href="example-build/after.html">
+        <span class="idx">01 / PROOF BUILD</span>
+        <h3>Example Build — After</h3>
+        <p>Editorial oxblood + ivory system with exact WCAG 2.2 luminance math and semantic tokens.</p>
+        <span class="go">Open after.html →</span>
+      </a>
+      <a class="card" href="example-build/before.html">
+        <span class="idx">02 / EXHIBIT</span>
+        <h3>Example Build — Before</h3>
+        <p>Raw no-skills AI output (purple gradient, pill CTA, emoji cards) used for side-by-side comparison.</p>
+        <span class="go">Open before.html →</span>
+      </a>
+      <a class="card" href="01-foundations.html">
+        <span class="idx">03 / FOUNDATIONS</span>
+        <h3>Color, Theming &amp; Type</h3>
+        <p>Canonical surface elevation ramp, recessed well token, dark-mode contrast parity, and fluid scale.</p>
+        <span class="go">Open demo →</span>
+      </a>
+      <a class="card" href="02-states.html">
+        <span class="idx">04 / BEHAVIOR</span>
+        <h3>Component States</h3>
+        <p>Full state matrix: buttons, non-jumping spinner, ARIA tablist, interactive RTL-safe switches, validation.</p>
+        <span class="go">Open demo →</span>
+      </a>
+      <a class="card" href="03-responsive.html">
+        <span class="idx">05 / STRUCTURE</span>
+        <h3>Responsive Layout</h3>
+        <p>Breakpoint-free intrinsic auto-fit grid and sidebar pattern with overflow guards.</p>
+        <span class="go">Open demo →</span>
+      </a>
+      <a class="card" href="04-motion-forms-empty.html">
+        <span class="idx">06 / MOTION &amp; FORMS</span>
+        <h3>Motion, Forms &amp; Empty States</h3>
+        <p>GPU-only transform skeleton shimmer, progressive no-JS reveal, and honest form validation.</p>
+        <span class="go">Open demo →</span>
+      </a>
+      <a class="card" href="05-deslop.html">
+        <span class="idx">07 / AUDIT</span>
+        <h3>Deslop Before / After</h3>
+        <p>Replaces 2024 slop with a committed oxblood ledger — never generic 2026 teal-bento boilerplate.</p>
+        <span class="go">Open demo →</span>
+      </a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">TasteCheck · <a href="../index.html">Home</a> · <a href="../samples/index.html">Gallery</a> · <a href="../tasteroll.html">TasteRoll</a></div>
+</footer>
+</body>
+</html>

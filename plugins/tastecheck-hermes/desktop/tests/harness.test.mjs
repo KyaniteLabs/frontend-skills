@@ -581,7 +581,7 @@ test('R3: no seam at all → honest label + explicit tap-a-file handoff in the s
   assert.ok(frameProps(cols[0]).srcDoc.includes('deeper page'), 'left column is the PICKED page')
 })
 
-test('R2: gate unreachable → visible fail-closed HOLD on every column', async () => {
+test('R2: gate unreachable or malformed → visible NOT AUDITED (never SHIP, never a terminal HOLD) with Retry', async () => {
   const root = fixtureProject()
   freshGlobals({ cwd: root })
   const mod = await importFresh()
@@ -594,12 +594,14 @@ test('R2: gate unreachable → visible fail-closed HOLD on every column', async 
   const cols = paneColumns(globalThis.__tc.workspaces.at(-1).options.render())
   assert.equal(cols.length, 3, 'both columns stay visible despite gate failures')
   const texts = cols.slice(1).map((c) => allText(c.children[0]).join(' '))
-  assert.ok(texts.every((t) => /HOLD/.test(t)), 'fail-closed HOLD stamps')
+  assert.ok(texts.every((t) => /NOT AUDITED/.test(t)), 'fail-closed non-verdict stamps')
+  assert.ok(texts.every((t) => !/SHIP|HOLD|gate passed/.test(t)), 'a transport failure is neither SHIP nor a HOLD verdict')
   assert.match(texts[0], /gateway down/)
   assert.match(texts[1], /no valid verdict/)
+  cols.slice(1).forEach((c, i) => assert.ok(retryButton(c, i), `column ${i + 1} offers Retry`))
 })
 
-test('R2: no ctx.rest at all → honest unavailable HOLD, column still shown', async () => {
+test('R2: no ctx.rest at all → honest unavailable NOT AUDITED, column still shown', async () => {
   const root = fixtureProject()
   freshGlobals({ cwd: root })
   const mod = await importFresh()
@@ -610,8 +612,10 @@ test('R2: no ctx.rest at all → honest unavailable HOLD, column still shown', a
   const cols = paneColumns(globalThis.__tc.workspaces.at(-1).options.render())
   assert.equal(cols.length, 2)
   const text = allText(cols[1].children[0]).join(' ')
-  assert.match(text, /HOLD/)
+  assert.match(text, /NOT AUDITED/)
+  assert.doesNotMatch(text, /SHIP|HOLD/)
   assert.match(text, /gate unavailable/)
+  assert.ok(retryButton(cols[1], 0), 'Retry offered')
 })
 
 test('R3: newest-edited HTML wins over shallower/older files', async () => {
@@ -1082,19 +1086,164 @@ function findAll(node, pred, out = []) {
   return out
 }
 
-test('F25: every gate stamp is a polite live status region; buttons are named', async () => {
+test('F25/#23: ONE pane-level polite live region announces only the changed column; stamps are not live', async () => {
   const root = fixtureProject()
   freshGlobals({ cwd: root })
-  const ctx = makeCtx(makeFiles(root), {}, restQueue(okShip, okHold))
+  const ctx = makeCtx(makeFiles(root), {}, restQueue(okShip, okHold, oldBusy))
   ;(await importFresh()).default.register(ctx)
   const button = ctx.registered.find((c) => c.id === 'taste-roll').render()
   assert.ok(button.props['aria-label'], 'composer button has an aria-label')
   await click(button)
   await click(ctx.registered.find((c) => c.id === 'taste-roll').render())
-  const cols = paneColumns(globalThis.__tc.workspaces.at(-1).options.render())
-  const stamps = cols.slice(1).flatMap((c) => findAll(c.children[0], (n) => n.props && n.props.role === 'status'))
-  assert.equal(stamps.length, cols.length - 1, 'one status region per rolled column')
-  stamps.forEach((s) => assert.equal(s.props['aria-live'], 'polite'))
-  assert.ok(stamps.some((s) => /SHIP/.test(allText(s).join(''))))
-  assert.ok(stamps.some((s) => /HOLD/.test(allText(s).join(''))))
+  await click(ctx.registered.find((c) => c.id === 'taste-roll').render())
+  const render = () => globalThis.__tc.workspaces.at(-1).options.render()
+  const pane = render()
+  const live = findAll(pane, (n) => n.props && (n.props['aria-live'] || n.props.role === 'status' || n.props.role === 'alert'))
+  assert.equal(live.length, 1, 'exactly one live region in the whole pane')
+  assert.equal(live[0].props['aria-live'], 'polite')
+  assert.equal(live[0].props.role, 'status')
+  const said = allText(live[0]).join('')
+  assert.match(said, /^Roll 3: GATE BUSY/, 'it speaks the column that just changed')
+  assert.doesNotMatch(said, /Roll 1|Roll 2/, 'and only that column')
+  /* Per-column stamps still SHOW every verdict, just not as live regions. */
+  const cols = paneColumns(pane)
+  const texts = cols.slice(1).map((c) => allText(c.children[0]).join(' '))
+  assert.match(texts[0], /SHIP/)
+  assert.match(texts[1], /HOLD/)
+  assert.match(texts[2], /GATE BUSY/)
+  cols.slice(1).forEach((c) => assert.equal(findAll(c, (n) => n.props && (n.props['aria-live'] || n.props.role === 'status')).length, 0, 'no live region inside a column'))
+  /* A re-render with no new change carries the same text: nothing new to say. */
+  assert.equal(allText(findAll(render(), (n) => n.props && n.props['aria-live'])[0]).join(''), said)
+})
+
+/* ---- #21/#22: non-verdict gate responses ------------------------------- */
+
+const oldBusy = { ok: false, verdict: 'HOLD', hold_reasons: ['gate busy: another roll audit is running; click again when it finishes'], error: 'gate busy: another roll audit is running; click again when it finishes' }
+const oldRefused = { ok: false, verdict: 'HOLD', hold_reasons: ['column is not self-contained: relative subresources (logo.png) cannot be audited from srcdoc; inline them or audit the built page'], error: 'column is not self-contained: relative subresources (logo.png) cannot be audited from srcdoc; inline them or audit the built page' }
+const oldError = { ok: false, verdict: 'HOLD', hold_reasons: ['roll audit failed: boom'], error: 'roll audit failed: boom' }
+const newBusy = { ...oldBusy, kind: 'busy' }
+const newError = { ok: false, verdict: 'HOLD', kind: 'error', hold_reasons: ['audit did not produce evidence'], error: 'audit did not produce evidence' }
+
+function retryButton(colNode, index) {
+  return findAll(colNode, (n) => n.type === 'button' && n.props['aria-label'] === `Retry the gate on roll ${index + 1}`)[0]
+}
+
+/* The learned posterior only (choose() also saves a roll counter). A roll's
+ * fresh posterior is the flat Beta(1, 1) prior everywhere. */
+const FLAT = (post) => Object.values(post).every((dim) => Object.values(dim).every(([a, b]) => a === 1 && b === 1))
+const tasteOf = (ctx) => {
+  const post = ctx._store.taste && ctx._store.taste.post
+  return post && !FLAT(post) ? JSON.stringify(post) : 'flat'
+}
+
+for (const [name, busy] of [['old backend (inferred)', oldBusy], ['typed kind', newBusy]]) {
+  test(`#21/#22 busy (${name}) → not a verdict, no learning, Retry offered; Retry yields a real verdict`, async () => {
+    const root = fixtureProject()
+    freshGlobals({ cwd: root })
+    const rest = restQueue(busy, okHold)
+    const ctx = makeCtx(makeFiles(root), {}, rest)
+    ;(await importFresh()).default.register(ctx)
+    const before = tasteOf(ctx)
+    await click(ctx.registered.find((c) => c.id === 'taste-roll').render())
+    const render = () => globalThis.__tc.workspaces.at(-1).options.render()
+    let col = paneColumns(render())[1]
+    const text = allText(col.children[0]).join(' ')
+    assert.match(text, /GATE BUSY/)
+    assert.doesNotMatch(text, /\bHOLD\b|SHIP/, 'busy is never stamped as a verdict')
+    assert.equal(tasteOf(ctx), before, 'a busy response teaches the learner nothing')
+    const retry = retryButton(col, 0)
+    assert.ok(retry, 'a visible Retry button')
+    assert.equal(retry.props.type, 'button', 'a native button: focusable and keyboard-operable')
+    await click(retry)
+    assert.equal(rest.calls.length, 2, 'Retry re-ran the audit')
+    assert.equal(rest.calls[1].opts.body.html, rest.calls[0].opts.body.html, 'on the same column srcdoc')
+    col = paneColumns(render())[1]
+    const after = allText(col.children[0]).join(' ')
+    assert.match(after, /HOLD/)
+    assert.match(after, /contrast/)
+    assert.equal(retryButton(col, 0), undefined, 'a verdict offers no Retry')
+    assert.notEqual(tasteOf(ctx), before, 'the real HOLD verdict IS weak negative signal')
+    assert.equal(paneColumns(render()).length, 2, 'retry re-audits in place; no extra column')
+  })
+}
+
+test('#21 refused and error responses (inferred and typed, transport too) never touch the learner', async () => {
+  const root = fixtureProject()
+  freshGlobals({ cwd: root })
+  const rest = restQueue(oldRefused, oldError, newError, { ...oldRefused, kind: 'refused' }, new Error('socket hang up'))
+  const ctx = makeCtx(makeFiles(root), {}, rest)
+  ;(await importFresh()).default.register(ctx)
+  const before = tasteOf(ctx)
+  for (let i = 0; i < 5; i++) await click(ctx.registered.find((c) => c.id === 'taste-roll').render())
+  assert.equal(rest.calls.length, 5)
+  assert.equal(tasteOf(ctx), before, 'no non-verdict response reached the learner')
+  const cols = paneColumns(globalThis.__tc.workspaces.at(-1).options.render()).slice(1)
+  const texts = cols.map((c) => allText(c.children[0]).join(' '))
+  assert.match(texts[0], /NOT AUDITABLE/)
+  assert.match(texts[0], /not self-contained/)
+  assert.match(texts[1], /NOT AUDITED/)
+  assert.match(texts[1], /roll audit failed: boom/)
+  assert.match(texts[2], /NOT AUDITED/)
+  assert.match(texts[3], /NOT AUDITABLE/)
+  assert.match(texts[4], /socket hang up/)
+  texts.forEach((t) => assert.doesNotMatch(t, /\bHOLD\b|SHIP/))
+  cols.forEach((c, i) => assert.ok(retryButton(c, i), `column ${i + 1} offers Retry`))
+})
+
+test('#22 a second roll while an audit runs waits its turn: no gate-busy HOLD, both get real verdicts', async () => {
+  const root = fixtureProject()
+  freshGlobals({ cwd: root })
+  /* A backend with the real single audit lock: a call that arrives while
+   * another is running answers "gate busy" (the bug's trigger). */
+  const pending = []
+  let running = 0
+  const calls = []
+  const rest = async (path, opts) => {
+    if (path.startsWith('/files/')) return { ok: false, error: 'unavailable' }
+    calls.push({ path, opts })
+    if (running) return oldBusy
+    running++
+    return new Promise((resolve) => pending.push((r) => { running--; resolve(r) }))
+  }
+  const ctx = makeCtx(makeFiles(root), {}, rest)
+  ;(await importFresh()).default.register(ctx)
+  const before = tasteOf(ctx)
+  const roll = () => click(ctx.registered.find((c) => c.id === 'taste-roll').render())
+  const render = () => globalThis.__tc.workspaces.at(-1).options.render()
+  await roll()
+  await roll() /* while roll 1's audit is still running */
+  assert.equal(calls.length, 1, 'the second audit is queued, not sent into the lock')
+  let cols = paneColumns(render())
+  assert.equal(cols.length, 3)
+  assert.match(allText(cols[1].children[0]).join(' '), /auditing this column/)
+  assert.match(allText(cols[2].children[0]).join(' '), /waiting for the gate/)
+  pending.shift()(okShip)
+  for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r))
+  assert.equal(calls.length, 2, 'roll 2 audits once roll 1 is done')
+  assert.match(allText(paneColumns(render())[2].children[0]).join(' '), /auditing this column/)
+  pending.shift()(okShip)
+  for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r))
+  cols = paneColumns(render())
+  const texts = cols.slice(1).map((c) => allText(c.children[0]).join(' '))
+  texts.forEach((t) => assert.match(t, /SHIP/))
+  texts.forEach((t) => assert.doesNotMatch(t, /HOLD|BUSY/))
+  assert.equal(tasteOf(ctx), before, 'SHIP verdicts and the queue left the learner alone')
+})
+
+test('#22 a gate-busy answer (another client holds the lock) is retryable, never permanent', async () => {
+  const root = fixtureProject()
+  freshGlobals({ cwd: root })
+  const rest = restQueue(okShip, oldBusy, okShip)
+  const ctx = makeCtx(makeFiles(root), {}, rest)
+  ;(await importFresh()).default.register(ctx)
+  const roll = () => click(ctx.registered.find((c) => c.id === 'taste-roll').render())
+  const render = () => globalThis.__tc.workspaces.at(-1).options.render()
+  await roll()
+  await roll()
+  let col = paneColumns(render())[2]
+  assert.match(allText(col.children[0]).join(' '), /GATE BUSY/)
+  await click(retryButton(col, 1))
+  col = paneColumns(render())[2]
+  assert.match(allText(col.children[0]).join(' '), /SHIP/)
+  assert.match(allText(findAll(render(), (n) => n.props && n.props['aria-live'])[0]).join(''), /^Roll 2: SHIP/)
 })

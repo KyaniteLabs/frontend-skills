@@ -3,7 +3,7 @@ description: Complete and verify every meaningful state of an interactive compon
 argument-hint: "[file/path or text, optional]"
 ---
 
-Load and apply the **component-states** skill (`~/.agents/skills/component-states/SKILL.md`).
+Load and apply the installed **component-states** skill (`~/.agents/skills/component-states/SKILL.md`, `.claude/skills/component-states/SKILL.md`, or repo-local `skills/component-states/SKILL.md`).
 
 Inventory states from the component’s actual behavior, then implement and verify each
 applicable pointer, keyboard, loading, selection, disabled, success, and error state.

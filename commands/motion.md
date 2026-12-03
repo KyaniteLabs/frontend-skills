@@ -3,7 +3,7 @@ description: Add motion that improves feedback, continuity, or comprehension
 argument-hint: "[file/path or text, optional]"
 ---
 
-Load and apply the **micro-motion** skill (`~/.agents/skills/micro-motion/SKILL.md`).
+Load and apply the installed **micro-motion** skill (`~/.agents/skills/micro-motion/SKILL.md`, `.claude/skills/micro-motion/SKILL.md`, or repo-local `skills/micro-motion/SKILL.md`).
 
 For each motion, name its purpose, trigger, timing, interruption behavior, performance
 evidence, and reduced-motion equivalent. Verify the real interaction, including rapid

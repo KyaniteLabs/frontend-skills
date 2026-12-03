@@ -51,19 +51,19 @@
     "noSkillArm": {
       "allOf": [
         { "$ref": "#/definitions/armBase" },
-        { "properties": { "id": { "const": "no-skill" } } }
+        { "type": "object", "properties": { "id": { "const": "no-skill" } } }
       ]
     },
     "currentArm": {
       "allOf": [
         { "$ref": "#/definitions/armBase" },
-        { "properties": { "id": { "const": "current" } } }
+        { "type": "object", "properties": { "id": { "const": "current" } } }
       ]
     },
     "frozenArm": {
       "allOf": [
         { "$ref": "#/definitions/armBase" },
-        { "properties": { "id": { "const": "frozen" } } }
+        { "type": "object", "properties": { "id": { "const": "frozen" } } }
       ]
     },
     "mobileViewport": {

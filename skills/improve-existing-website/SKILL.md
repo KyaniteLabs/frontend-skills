@@ -83,9 +83,9 @@ handoffs, and evidence.
 
 Canonical detail: [contract.json](contract.json).
 
-- Route: An existing site or codebase needs improvement while preserving its intended identity (+1 in contract.json); avoid: A greenfield project needs direction before anything exists to inspect (+1 in contract.json)
+- Route: An existing site needs improvement while preserving its intended identity (+1 in contract.json); avoid: A greenfield project needs direction before anything exists to inspect (+1 in contract.json)
 - Exclude: Do not prescribe or edit before inspecting evidence (+1 in contract.json)
-- Stop / handoff: Pause when evidence is insufficient for a safe inference (+2 in contract.json); receives [none] -> sends [a11y-pass, art-direction, cognitive-a11y, color-system, component-states, data-viz, deslop-ui, empty-states, humanize-copy, i18n-ready, responsive-layout, spacing-system, tasteroll, theming, web-typography]
-- Output: An evidence-labelled inferred system, readiness decision, and scoped repair plan or implementation report
+- Stop / handoff: Pause when evidence is insufficient for a safe inference (+2 in contract.json); receives [none] -> sends [a11y-pass, art-direction, cognitive-a11y, color-system, component-states, data-viz, deslop-ui, empty-states, form-ux, humanize-copy, i18n-ready, micro-motion, responsive-layout, spacing-system, tastecheck-pass, tasteroll, theming, web-typography]
+- Output: Evidence-labelled inferred system, readiness decision, and scoped repair report
 - Evidence: `table_with_evidence` with `status`, `reason`, `remediation`, `evidence`, `provenance`.
 <!-- contract:v1:end -->

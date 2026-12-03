@@ -37,6 +37,7 @@ reference *only* the semantic layer, so re-theming = swap the mapping.
   --color-text-muted:    oklch(0.50 0.02 250);
   --color-primary:       var(--brand-600);
   --color-primary-hover: oklch(0.48 0.14 250);
+  --color-primary-ink:   var(--neutral-50);
   --color-border:        oklch(0.90 0.01 250);
   --color-focus:         var(--brand-600);
 }

@@ -3,6 +3,7 @@
 // any scope promotion (human, universal, task, model, skill-level).
 
 import { validateContract } from "./lib/contracts.mjs";
+import { sha256 } from "./lib/canonical-json.mjs";
 
 export const ALLOWED_POSITIVE_CLAIM =
   "TasteCheck passed a precommitted, multi-model blind evaluation for the frozen corpus, generator, evaluator families, runtimes, render environment, and source revisions.";
@@ -27,13 +28,22 @@ const FORBIDDEN_PROMOTION_PATTERNS = [
 ];
 
 /**
- * projectPublicClaim(synthesis)
+ * projectPublicClaim(synthesis, binding)
  *
  * Returns { schema_version, kind, run_id, status, claim } with the exact
  * allowed positive claim copy. Throws on any scope promotion or non-supported
  * status.
+ *
+ * Sol P1-21: shape alone is not authority. A positive claim is projected only from a
+ * synthesis that (1) validates against the synthesis contract, (2) has
+ * claim_allowed === true, (3) has zero hard regressions, (4) has the full two-family quorum
+ * with every family passed, and (5) is bound to the committed run: `binding` must carry the
+ * same run_id, the canonical sha256 of exactly this synthesis, and the frozen protocol
+ * digest the run executed under.
  */
-export function projectPublicClaim(synthesis) {
+export function synthesisDigest(synthesis) { return sha256(synthesis); }
+
+export function projectPublicClaim(synthesis, binding) {
   if (!synthesis || typeof synthesis !== "object") {
     throw new Error("claim scope: synthesis required");
   }
@@ -47,6 +57,17 @@ export function projectPublicClaim(synthesis) {
   if (synthesis.status !== "supported") {
     throw new Error(`claim scope: only a supported synthesis may project a positive claim (got ${synthesis.status})`);
   }
+  const shape = validateContract("synthesis", synthesis);
+  if (!shape.valid) throw new Error(`claim scope: synthesis fails its contract: ${shape.errors.map((e) => e.message).join("; ")}`);
+  if (synthesis.claim_allowed !== true) throw new Error("claim scope: synthesis.claim_allowed must be true");
+  if (!Array.isArray(synthesis.hard_regressions) || synthesis.hard_regressions.length !== 0) throw new Error("claim scope: a hard regression vetoes any positive claim");
+  if (!Array.isArray(synthesis.families) || synthesis.families.length !== 2 || !synthesis.families.every((family) => family && family.passed === true)) {
+    throw new Error("claim scope: both evaluator families must be present and passed");
+  }
+  if (!binding || typeof binding !== "object") throw new Error("claim scope: a committed terminal binding (run_id, synthesis_sha256, protocol_sha256) is required");
+  if (binding.run_id !== synthesis.run_id) throw new Error("claim scope: binding run_id does not match the synthesis");
+  if (!/^[a-f0-9]{64}$/.test(binding.protocol_sha256 ?? "")) throw new Error("claim scope: binding.protocol_sha256 must be the frozen protocol digest");
+  if (binding.synthesis_sha256 !== synthesisDigest(synthesis)) throw new Error("claim scope: binding.synthesis_sha256 does not match this synthesis (not the committed terminal result)");
   // Defense-in-depth: scan the allowed claim copy for forbidden promotion language.
   // The claim is a constant so this never triggers in production, but it guards
   // against future edits to ALLOWED_POSITIVE_CLAIM.

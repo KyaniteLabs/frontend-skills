@@ -1,13 +1,28 @@
 """Tastecheck dashboard plugin API — mounted at ``/api/plugins/tastecheck-hermes/``.
 
-One real endpoint: ``POST /roll-audit``. The Desktop Taste Roll pane sends the
+Six endpoints, all behind the Hermes dashboard's own authentication:
+
+  GET  /health        plugin + build identity (plugin version, vendor-manifest and
+                      driver digests); never 500s
+  POST /roll-audit    gate one Taste Roll column (below)
+  POST /files/root    \
+  POST /files/list     |  READ-ONLY workspace access for a remote Desktop: confined to
+  POST /files/stat     |  an allowlisted workspace root, .html/.htm/.css only, 4 MiB cap
+  POST /files/read    /   (see the "Read-only workspace files" section)
+
+``POST /roll-audit``: the Desktop Taste Roll pane sends the
 exact srcdoc of one rolled column; this router materializes it as a file and
 runs the SAME audit path the agent tool uses (the vendored, manifest-verified
 CLI on an already-installed browser; no download, allowlisted child env), served
 read-only over loopback from the column's own directory. ``audit()`` records the
 verdict in the shared ledger with ``source="roll-audit"``; the completion gate
 never counts roll-audit verdicts (a rolled column in plugin-data is not the
-workspace artifact being shipped). Fail closed: every error path returns HOLD.
+workspace artifact being shipped). Fail closed: every error path returns HOLD, and
+every response says what KIND of answer it is: ``verdict`` (a real audit verdict,
+the only kind a taste learner may learn from), ``busy`` (another audit holds the
+lock; retry), ``refused`` (the column is not self-contained) or ``error`` (tool,
+evidence or ledger failure). ``persistence`` reports whether the ledger write
+succeeded; a SHIP that could not be recorded is returned as HOLD/``error``.
 
 The audit implementation is loaded BY PATH from the package's agent half
 (``plugins/tastecheck-hermes/__init__.py``) so there is exactly one audit
@@ -29,7 +44,9 @@ from __future__ import annotations
 
 import importlib.util
 import logging
+import os
 import re
+import stat as stat_mod
 import shutil
 import tempfile
 import threading
@@ -90,15 +107,18 @@ class RollAuditRequest(BaseModel):
 class RollAuditResponse(BaseModel):
     ok: bool
     verdict: str  # SHIP | HOLD (never anything else)
+    kind: str = "error"  # verdict | busy | refused | error
     hold_reasons: list[str] = []
     evidence_dir: Optional[str] = None
     target: Optional[str] = None
     duration_ms: Optional[int] = None
     error: Optional[str] = None
+    persistence: Optional[str] = None  # recorded | failed (None: nothing ran)
+    ledger_error: Optional[str] = None
 
 
-def _hold(error: str, target: Optional[str] = None) -> RollAuditResponse:
-    return RollAuditResponse(ok=False, verdict="HOLD", hold_reasons=[error[:200]],
+def _hold(error: str, target: Optional[str] = None, kind: str = "error") -> RollAuditResponse:
+    return RollAuditResponse(ok=False, verdict="HOLD", kind=kind, hold_reasons=[error[:200]],
                              target=target, error=error[:500])
 
 
@@ -138,6 +158,7 @@ def health() -> Dict[str, Any]:
             "ok": True,
             "plugin": "tastecheck-hermes",
             "vendor_manifest_sha256": mod._file_sha256(mod.VENDOR_MANIFEST),  # noqa: SLF001
+            **mod.build_identity(),
         }
     except Exception as exc:  # a broken install reports itself; it never 500s
         log.warning("tastecheck health failed: %s", exc, exc_info=True)
@@ -154,9 +175,10 @@ def roll_audit(req: RollAuditRequest) -> RollAuditResponse:
         deps = _relative_subresources(req.html)
         if deps:
             return _hold("column is not self-contained: relative subresources "
-                         f"({', '.join(deps[:5])}) cannot be audited from srcdoc; inline them or audit the built page")
+                         f"({', '.join(deps[:5])}) cannot be audited from srcdoc; inline them or audit the built page",
+                         kind="refused")
         if not _audit_lock.acquire(timeout=_LOCK_WAIT_S):
-            return _hold("gate busy: another roll audit is running; click again when it finishes")
+            return _hold("gate busy: another roll audit is running; retry when it finishes", kind="busy")
         try:
             mod = _load_agent_half()
             root = mod._data_dir() / "roll-audits"  # noqa: SLF001 — same package, by design
@@ -178,19 +200,25 @@ def roll_audit(req: RollAuditRequest) -> RollAuditResponse:
 
         duration_ms = int((time.time() - started) * 1000)
         data = res.get("data") if isinstance(res.get("data"), dict) else {}
-        reasons = [str(r)[:200] for r in (data.get("holdReasons") or [])][:10]
-        if res.get("verdict") == "SHIP" and res.get("ok"):
-            verdict, ok = "SHIP", True
+        raw = data.get("holdReasons") or []
+        raw = raw if isinstance(raw, list) else [raw]
+        reasons = [str(r)[:200] for r in raw][:10]
+        outcome = res.get("outcome")
+        if outcome == "SHIP" and res.get("verdict") == "SHIP" and res.get("ok"):
+            verdict, ok, kind = "SHIP", True, "verdict"
         else:
-            verdict = "HOLD"
-            ok = False
+            verdict, ok = "HOLD", False
+            # Only a decided HOLD is a verdict; ERROR (tool, evidence, ledger) is not.
+            kind = "verdict" if outcome == "HOLD" else "error"
             if not reasons:
                 reasons = [str(res.get("error") or "audit did not produce evidence")[:200]]
         return RollAuditResponse(
-            ok=ok, verdict=verdict, hold_reasons=reasons,
+            ok=ok, verdict=verdict, kind=kind, hold_reasons=reasons,
             evidence_dir=res.get("evidence_dir"), target=target,
             duration_ms=duration_ms,
             error=None if ok else (res.get("error") or None),
+            persistence=res.get("persistence"),
+            ledger_error=res.get("ledger_error"),
         )
     except Exception as exc:  # health: any failure is a HOLD, never a 500-SHIP ambiguity
         log.warning("tastecheck roll-audit failed: %s", exc, exc_info=True)
@@ -205,18 +233,29 @@ def roll_audit(req: RollAuditRequest) -> RollAuditResponse:
 # never reach it. These four endpoints give the Taste Roll pane the same
 # read-only shapes as ``ctx.files`` (``{ok: true, ...}`` or
 # ``{ok: false, error, message}``), confined hard:
-#   * the workspace root must be an existing directory under the gateway
-#     user's home, and never a Hermes data directory;
-#   * every path is relative, has no ``..`` part, and must resolve (symlinks
-#     followed) inside that root;
+#   * the caller's ``cwd`` is only a REQUEST: the server authorizes it against
+#     its own allowlist. With ``files_allowed_roots`` set (plugin settings: a
+#     list of absolute directories) the workspace must lie inside one of them;
+#     unset, the allowlist is the gateway user's home (legacy behavior, logged
+#     once as a warning). Either way the root may never be, contain, or lie
+#     inside a protected root: the CONFIGURED Hermes home, this plugin's data
+#     dir, or ~/.ssh ~/.gnupg ~/.aws ~/.kube ~/.docker ~/.config;
+#   * every path is relative, has no ``..`` or hidden (dot) part, and must
+#     resolve (symlinks followed) inside that root and outside every protected
+#     root;
 #   * only ``.html`` / ``.htm`` / ``.css`` files can be stat'ed or read, at
-#     most 4 MiB; listings name files and directories only, never contents.
+#     most 4 MiB, read through ONE file descriptor opened without following a
+#     final symlink and re-verified (realpath of the fd, regular file, size)
+#     before any byte is returned; listings name files and directories only,
+#     never contents, skip hidden entries and stop at 2,000.
 # No writes, no other file types, no paths outside the workspace.
 # ---------------------------------------------------------------------------
 
 _FILE_EXTS = (".html", ".htm", ".css")
 _MAX_READ = 4 * 1024 * 1024
 _MAX_LIST = 2000
+_SECRET_DIRS = (".ssh", ".gnupg", ".aws", ".kube", ".docker", ".config")
+_ROOTS_WARNED = False
 
 
 class FilesRequest(BaseModel):
@@ -228,16 +267,73 @@ def _file_err(error: str, message: str) -> Dict[str, Any]:
     return {"ok": False, "error": error, "message": message}
 
 
-def _workspace_root(cwd: str) -> Path:
-    """The resolved workspace root, or ValueError with a refusal code."""
-    if not cwd.startswith("/"):
-        raise ValueError("bad-path")
+def _hermes_home() -> Path:
+    """The CONFIGURED Hermes home (profile-aware when Hermes is importable)."""
+    try:
+        from hermes_constants import get_hermes_home  # type: ignore
+
+        return Path(get_hermes_home()).resolve()
+    except Exception:
+        pass
+    env = os.environ.get("HERMES_HOME")
+    return Path(env).resolve() if env else (Path.home() / ".hermes").resolve()
+
+
+def _protected_roots() -> list:
     home = Path.home().resolve()
+    roots = [_hermes_home()]
+    try:
+        roots.append(_load_agent_half()._data_dir().resolve())  # noqa: SLF001
+    except Exception:
+        log.debug("tastecheck files: plugin data dir unknown", exc_info=True)
+    roots.extend(home / d for d in _SECRET_DIRS)
+    return roots
+
+
+def _overlaps(a: Path, b: Path) -> bool:
+    return a == b or b in a.parents or a in b.parents
+
+
+def _allowed_roots() -> list:
+    """Server-side allowlist: ``files_allowed_roots`` from the plugin settings, else
+    the gateway user's home (legacy, warned once)."""
+    global _ROOTS_WARNED
+    configured: Any = None
+    try:
+        mod = _load_agent_half()
+        ctx = getattr(mod, "_ctx", None)
+        configured = (ctx.get_config("files_allowed_roots", None) if ctx is not None
+                      else mod._settings_from_config().get("files_allowed_roots"))  # noqa: SLF001
+    except Exception:
+        log.debug("tastecheck files: settings unavailable", exc_info=True)
+    if isinstance(configured, str):
+        configured = [configured]
+    if isinstance(configured, list) and configured:
+        return [Path(os.path.expanduser(c)).resolve() for c in configured
+                if isinstance(c, str) and os.path.isabs(os.path.expanduser(c))]
+    if not _ROOTS_WARNED:
+        _ROOTS_WARNED = True
+        log.warning("tastecheck files: files_allowed_roots is not set; remote Desktop reads are allowed in any "
+                    "non-protected workspace under the gateway user's home. Set files_allowed_roots to narrow it.")
+    return [Path.home().resolve()]
+
+
+def _workspace_root(cwd: str) -> Path:
+    """The authorized, resolved workspace root, or ValueError with a refusal code."""
+    if not os.path.isabs(cwd) or "\x00" in cwd:
+        raise ValueError("bad-path")
     root = Path(cwd).resolve()
-    if root == home or home not in root.parents:
+    home = Path.home().resolve()
+    allowed = _allowed_roots()
+    if root == home or not any(root == a or a in root.parents for a in allowed):
         raise ValueError("outside-home")
-    rel_parts = root.relative_to(home).parts
-    if rel_parts and rel_parts[0].startswith(".hermes"):
+    if any(_overlaps(root, p) for p in _protected_roots()):
+        raise ValueError("protected")
+    try:
+        rel = root.relative_to(home).parts
+    except ValueError:
+        rel = ()
+    if any(part.startswith(".") for part in rel):
         raise ValueError("protected")
     if not root.is_dir():
         raise ValueError("not-found")
@@ -250,19 +346,59 @@ def _confined(root: Path, rel: str) -> Path:
     if rel.startswith("/") or "\\" in rel or "\x00" in rel:
         raise ValueError("bad-path")
     parts = [p for p in rel.split("/") if p not in ("", ".")]
-    if any(p == ".." for p in parts):
+    if any(p == ".." or p.startswith(".") for p in parts):
         raise ValueError("bad-path")
     target = root.joinpath(*parts).resolve() if parts else root
     if target != root and root not in target.parents:
         raise ValueError("outside-workspace")
+    if any(_overlaps(target, p) for p in _protected_roots()):
+        raise ValueError("protected")
     return target
 
 
+def _read_pinned(root: Path, target: Path) -> Dict[str, Any]:
+    """Read through ONE fd: no final-symlink follow, verified to be a regular file
+    inside the root by the fd's own realpath, bounded read (a file that grows after
+    the size check is cut at the cap and refused)."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(str(target), flags)
+    try:
+        st = os.fstat(fd)
+        if not stat_mod.S_ISREG(st.st_mode):
+            return _file_err("not-found", "No such file in the workspace.")
+        proc_fd = Path(f"/proc/self/fd/{fd}")
+        if proc_fd.exists():
+            real = Path(os.path.realpath(proc_fd))
+        else:
+            cur = os.stat(str(target))
+            real = target if (cur.st_dev, cur.st_ino) == (st.st_dev, st.st_ino) else Path("/")
+        if real != root and root not in real.parents:
+            return _file_err("outside-workspace", "That path is outside the session workspace.")
+        if st.st_size > _MAX_READ:
+            return _file_err("too-large", "File is larger than 4 MiB.")
+        chunks, total = [], 0
+        while total <= _MAX_READ:
+            b = os.read(fd, min(1 << 16, _MAX_READ + 1 - total))
+            if not b:
+                break
+            chunks.append(b)
+            total += len(b)
+        if total > _MAX_READ:
+            return _file_err("too-large", "File is larger than 4 MiB.")
+        text = b"".join(chunks).decode("utf-8", errors="replace")
+        return {"ok": True, "mtimeMs": int(st.st_mtime * 1000), "size": total, "text": text}
+    finally:
+        os.close(fd)
+
+
 def _files_call(req: FilesRequest, op: str) -> Dict[str, Any]:
+    if os.name == "nt":
+        return _file_err("unsupported", "Remote workspace reads are POSIX-only.")
     try:
         root = _workspace_root(req.cwd)
     except ValueError as exc:
-        return _file_err(str(exc), "Taste Roll can only read the session workspace under your home folder.")
+        return _file_err(str(exc), "Taste Roll can only read an allowlisted session workspace under your home "
+                                   "folder (see files_allowed_roots), never Hermes data or secrets folders.")
     if op == "root":
         return {"ok": True, "path": str(root)}
     try:
@@ -275,17 +411,21 @@ def _files_call(req: FilesRequest, op: str) -> Dict[str, Any]:
                 return _file_err("not-found", "No such folder in the workspace.")
             entries = []
             truncated = False
-            for child in sorted(target.iterdir(), key=lambda c: c.name):
-                if len(entries) >= _MAX_LIST:
-                    truncated = True
-                    break
-                try:
-                    is_dir = child.is_dir()
-                except OSError:
-                    continue
-                if not is_dir and not child.name.lower().endswith(_FILE_EXTS):
-                    continue
-                entries.append({"name": child.name, "isDirectory": is_dir})
+            with os.scandir(target) as it:
+                for child in it:
+                    if child.name.startswith("."):
+                        continue
+                    try:
+                        is_dir = child.is_dir()
+                    except OSError:
+                        continue
+                    if not is_dir and not child.name.lower().endswith(_FILE_EXTS):
+                        continue
+                    if len(entries) >= _MAX_LIST:
+                        truncated = True
+                        break
+                    entries.append({"name": child.name, "isDirectory": is_dir})
+            entries.sort(key=lambda e: e["name"])
             return {"ok": True, "entries": entries, "truncated": truncated}
         if op == "stat":
             if not target.exists():
@@ -302,11 +442,7 @@ def _files_call(req: FilesRequest, op: str) -> Dict[str, Any]:
                 return _file_err("not-found", "No such file in the workspace.")
             if not target.name.lower().endswith(_FILE_EXTS):
                 return _file_err("refused", "Taste Roll reads only HTML and CSS files.")
-            st = target.stat()
-            if st.st_size > _MAX_READ:
-                return _file_err("too-large", "File is larger than 4 MiB.")
-            text = target.read_text(encoding="utf-8", errors="replace")
-            return {"ok": True, "mtimeMs": int(st.st_mtime * 1000), "size": st.st_size, "text": text}
+            return _read_pinned(root, target)
     except OSError as exc:
         return _file_err("io-error", f"{type(exc).__name__}")
     return _file_err("bad-op", "unknown operation")
@@ -314,19 +450,23 @@ def _files_call(req: FilesRequest, op: str) -> Dict[str, Any]:
 
 @router.post("/files/root")
 def files_root(req: FilesRequest) -> Dict[str, Any]:
+    """The authorized workspace root for ``cwd`` (or a refusal code)."""
     return _files_call(req, "root")
 
 
 @router.post("/files/list")
 def files_list(req: FilesRequest) -> Dict[str, Any]:
+    """Directory entries: names only; .html/.htm/.css files and folders; no hidden."""
     return _files_call(req, "list")
 
 
 @router.post("/files/stat")
 def files_stat(req: FilesRequest) -> Dict[str, Any]:
+    """Existence, type, size and mtime of one workspace path."""
     return _files_call(req, "stat")
 
 
 @router.post("/files/read")
 def files_read(req: FilesRequest) -> Dict[str, Any]:
+    """The text of one .html/.htm/.css file (at most 4 MiB) inside the workspace."""
     return _files_call(req, "read")

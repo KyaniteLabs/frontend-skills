@@ -250,14 +250,38 @@ function localDependencyReference(value) {
   return ref.replace(/^\.\//, "");
 }
 
-function linkedReferences(text, extension) {
+export function linkedReferences(text, extension) {
   const refs = [];
-  if (extension === ".html" || extension === ".htm") {
-    const tagPattern = /<(?:link|script)\b[^>]*(?:href|src)\s*=\s*["']([^"']+)["'][^>]*>/gi;
-    for (const match of text.matchAll(tagPattern)) {
+  const cssRefs = (css) => {
+    const cssPattern = /(?:url|@import)\s*\(?(?:\s*["']?)([^"')\s]+)["']?\s*\)?/gi;
+    for (const match of css.matchAll(cssPattern)) {
       const ref = localDependencyReference(match[1]);
       if (ref) refs.push(ref);
     }
+  };
+  if (extension === ".html" || extension === ".htm") {
+    const html = text.replace(/<!--[\s\S]*?-->/g, "");
+    const tagPattern = /<(?:link|script)\b[^>]*(?:href|src)\s*=\s*["']([^"']+)["'][^>]*>/gi;
+    for (const match of html.matchAll(tagPattern)) {
+      const ref = localDependencyReference(match[1]);
+      if (ref) refs.push(ref);
+    }
+    // Rendered media are part of the page too: <img>/<source>/<video>/<audio>/<track>/<input
+    // type=image> src, poster, and every srcset candidate.
+    for (const tag of html.matchAll(/<(?:img|source|video|audio|track|input|embed|object)\b[^>]*>/gi)) {
+      for (const attr of tag[0].matchAll(/\b(src|poster|data)\s*=\s*["']([^"']+)["']/gi)) {
+        const ref = localDependencyReference(attr[2]);
+        if (ref) refs.push(ref);
+      }
+      for (const attr of tag[0].matchAll(/\b(?:srcset|imagesrcset)\s*=\s*["']([^"']+)["']/gi)) {
+        for (const candidate of attr[1].split(",")) {
+          const ref = localDependencyReference(candidate.trim().split(/\s+/)[0]);
+          if (ref) refs.push(ref);
+        }
+      }
+    }
+    for (const block of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) cssRefs(block[1]);
+    for (const attr of html.matchAll(/\bstyle\s*=\s*"([^"]*)"|\bstyle\s*=\s*'([^']*)'/gi)) cssRefs(attr[1] ?? attr[2] ?? "");
   }
   if (extension === ".css") {
     const cssPattern = /(?:url|@import)\s*\(?(?:\s*["']?)([^"')\s]+)["']?\s*\)?/gi;
@@ -652,6 +676,68 @@ function validateReview(review, check, status, provenance, artifact, evidence, e
   else if (hashReview(review) !== review.sha256) errors.push(`${check.id}: review.sha256 does not match canonical review content`);
 }
 
+const CONTRAST_RATIO_TOLERANCE = 0.05;
+
+/* Opaque CSS color -> [r, g, b] in 0..255 (fractional allowed), or null. Accepts #rgb/#rrggbb,
+   legacy comma rgb()/rgba(), modern space-separated rgb(r g b [/ a]) with numbers or
+   percentages, and oklch(L C H [/ a]) converted through OKLab -> linear sRGB (Björn Ottosson's
+   published matrices). Alpha must be exactly 1 (a translucent pair has no single ratio), and
+   an oklch color more than 1e-4 outside the sRGB gamut is refused rather than silently clipped. */
+export function parseOpaqueColor(value) {
+  if (typeof value !== "string") return null;
+  const v = value.trim();
+  const hex = v.match(/^#([\da-f]{3}|[\da-f]{6})$/i);
+  if (hex) {
+    const raw = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join("") : hex[1];
+    return [0, 2, 4].map((i) => parseInt(raw.slice(i, i + 2), 16));
+  }
+  const num = String.raw`[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?`;
+  const alphaOk = (a) => {
+    if (a === undefined) return true;
+    const pct = /%$/.test(a);
+    const n = Number(a.replace(/%$/, ""));
+    return Number.isFinite(n) && (pct ? n === 100 : n === 1);
+  };
+  const legacy = v.match(new RegExp(`^(rgba?)\\(\\s*(${num})\\s*,\\s*(${num})\\s*,\\s*(${num})\\s*(?:,\\s*(${num}%?)\\s*)?\\)$`, "i"));
+  if (legacy) {
+    const hasAlpha = legacy[5] !== undefined;
+    if (legacy[1].toLowerCase() === "rgb" && hasAlpha) return null;
+    if (legacy[1].toLowerCase() === "rgba" && !hasAlpha) return null;
+    const ch = legacy.slice(2, 5).map(Number);
+    return ch.every((c) => Number.isFinite(c) && c >= 0 && c <= 255) && alphaOk(legacy[5]) ? ch : null;
+  }
+  const modern = v.match(new RegExp(`^rgba?\\(\\s*(${num}%?)\\s+(${num}%?)\\s+(${num}%?)\\s*(?:/\\s*(${num}%?)\\s*)?\\)$`, "i"));
+  if (modern) {
+    const parts = modern.slice(1, 4);
+    if (new Set(parts.map((x) => x.endsWith("%"))).size > 1) return null; // no mixing numbers and percentages
+    const ch = parts.map((x) => (x.endsWith("%") ? Number(x.slice(0, -1)) * 2.55 : Number(x)));
+    return ch.every((c) => Number.isFinite(c) && c >= 0 && c <= 255) && alphaOk(modern[4]) ? ch : null;
+  }
+  const ok = v.match(new RegExp(`^oklch\\(\\s*(${num}%?)\\s+(${num}%?)\\s+(${num})(deg)?\\s*(?:/\\s*(${num}%?)\\s*)?\\)$`, "i"));
+  if (ok) {
+    if (!alphaOk(ok[5])) return null;
+    const L = ok[1].endsWith("%") ? Number(ok[1].slice(0, -1)) / 100 : Number(ok[1]);
+    const C = ok[2].endsWith("%") ? (Number(ok[2].slice(0, -1)) / 100) * 0.4 : Number(ok[2]);
+    const H = Number(ok[3]);
+    if (![L, C, H].every(Number.isFinite) || L < 0 || L > 1 || C < 0) return null;
+    const hr = (((H % 360) + 360) % 360) * Math.PI / 180;
+    const a = C * Math.cos(hr), b = C * Math.sin(hr);
+    const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+    const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+    const s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+    const l = l_ ** 3, m = m_ ** 3, s = s_ ** 3;
+    const lin = [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+    ];
+    if (lin.some((c) => c < -1e-4 || c > 1 + 1e-4)) return null; // out of sRGB gamut
+    const enc = (c) => { const x = Math.min(1, Math.max(0, c)); return x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055; };
+    return lin.map((c) => enc(c) * 255);
+  }
+  return null;
+}
+
 function observationItemStatus(item, check, label, errors) {
   if (!isObject(item)) { errors.push(`${label} must be an object`); return false; }
   const contract = check.observation;
@@ -665,22 +751,7 @@ function observationItemStatus(item, check, label, errors) {
       if (!isObject(pair)) { errors.push(`${pairLabel} must be an object`); passed = false; continue; }
       if (!nonempty(pair.kind) || !["body", "ui", "large"].includes(pair.kind)) errors.push(`${pairLabel}.kind must be body, ui, or large`);
       if (!Number.isFinite(pair.ratio) || pair.ratio < 0) { errors.push(`${pairLabel}.ratio must be a non-negative measured number`); passed = false; continue; }
-      const parseColor = (value) => {
-        if (typeof value !== "string") return null;
-        const hex = value.match(/^#([\da-f]{3}|[\da-f]{6})$/i);
-        if (hex) {
-          const raw = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join("") : hex[1];
-          return [0, 2, 4].map((i) => parseInt(raw.slice(i, i + 2), 16));
-        }
-        const rgb = value.match(/^(rgb|rgba)\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*([\d.]+))?\s*\)$/i);
-        if (!rgb) return null;
-        const channels = rgb.slice(2, 5).map(Number);
-        const hasAlpha = rgb[1].toLowerCase() === "rgba";
-        const componentCount = value.slice(value.indexOf("(") + 1, -1).split(",").length;
-        if ((!hasAlpha && componentCount !== 3) || (hasAlpha && componentCount !== 4)) return null;
-        const alpha = hasAlpha ? Number(rgb[5]) : 1;
-        return channels.every((channel) => channel <= 255) && Number.isFinite(alpha) && alpha === 1 ? channels : null;
-      };
+      const parseColor = (value) => parseOpaqueColor(value);
       const luminance = (color) => color.map((channel) => {
         const value = channel / 255;
         return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
@@ -688,7 +759,7 @@ function observationItemStatus(item, check, label, errors) {
       const foreground = parseColor(pair.foreground);
       const background = parseColor(pair.background);
       if (!foreground || !background) {
-        errors.push(`${pairLabel} requires resolved foreground and background colors (#hex or rgb[a])`);
+        errors.push(`${pairLabel} requires resolved opaque foreground and background colors (#hex, rgb()/rgba() with commas or spaces, or in-gamut oklch())`);
         passed = false;
         continue;
       }
@@ -696,6 +767,11 @@ function observationItemStatus(item, check, label, errors) {
       const computedRatio = (lighter + 0.05) / (darker + 0.05);
       const minimum = pair.kind === "body" ? 4.5 : 3;
       if (computedRatio < minimum) passed = false;
+      // The declared ratio is a claim; the colors are the measurement. They must agree.
+      if (Math.abs(pair.ratio - computedRatio) > CONTRAST_RATIO_TOLERANCE) {
+        errors.push(`${pairLabel}.ratio ${pair.ratio} disagrees with the ratio computed from its colors (${computedRatio.toFixed(2)}); tolerance ±${CONTRAST_RATIO_TOLERANCE}`);
+        passed = false;
+      }
     }
     return passed;
   }
@@ -869,10 +945,15 @@ function normalizeRow(row, check, artifact, inventoryState) {
   if (!["pass", "fail", "n/a"].includes(row.status)) errors.push("status must be pass, fail, or n/a");
   for (const field of ["reason", "remediation"]) if (!nonempty(row[field])) errors.push(`${field} must be non-empty`);
   const evidenceValidation = validateEvidence(rawEvidence, check, status, inventoryState, errors);
-  validateProvenance(safeProvenance, artifact, safeEvidence, inventoryState, check, errors);
-  validateReview(safeReview, check, status, safeProvenance, artifact, safeEvidence, errors);
+  // Hash and bind the provenance exactly as supplied (like evidence): redaction is for the
+  // emitted copy only, so a "<" in a tool name can never turn into a false hash mismatch.
+  const rawProvenance = row.provenance;
+  validateProvenance(rawProvenance, artifact, rawEvidence, inventoryState, check, errors);
+  const provenanceHashVerified = isObject(rawProvenance) && hashProvenance(rawProvenance) === rawProvenance.sha256 && rawProvenance.artifact_identity === artifact.identity && rawProvenance.artifact_sha256 === artifact.sha256 && rawProvenance.dependency_manifest_sha256 === artifact.dependency_manifest_sha256 && rawProvenance.subject_inventory_sha256 === inventoryState?.sha256;
+  validateReview(row.review, check, status, rawProvenance, artifact, rawEvidence, errors);
   const output = { skill: SKILL, check_id: check.id, status, reason: redactCapturedText(row.reason || "Invalid ledger row."), remediation: redactCapturedText(row.remediation || "Repair the ledger row and rerun the release gate."), evidence: safeEvidence ?? null, provenance: safeProvenance ?? null, review: safeReview ?? null, validation_errors: errors };
   Object.defineProperty(output, "_evidence_hash_verified", { value: evidenceValidation.hashVerified, enumerable: false });
+  Object.defineProperty(output, "_provenance_hash_verified", { value: provenanceHashVerified, enumerable: false });
   return output;
 }
 
@@ -954,7 +1035,7 @@ export function evaluateReleaseGate(input, options = {}) {
     return normalized;
   });
   const evidenceHashesVerified = rows.every((row) => row._evidence_hash_verified === true);
-  const provenanceHashesVerified = rows.every((row) => row.provenance && hashProvenance(row.provenance) === row.provenance.sha256 && row.provenance.artifact_identity === inspected.artifact.identity && row.provenance.artifact_sha256 === inspected.artifact.sha256 && row.provenance.dependency_manifest_sha256 === inspected.artifact.dependency_manifest_sha256 && row.provenance.subject_inventory_sha256 === inventoryState.sha256);
+  const provenanceHashesVerified = rows.every((row) => row._provenance_hash_verified === true);
   const catalogComplete = loaded.errors.length === 0 && new Set(checkIds).size === checkIds.length && rows.length === checkIds.length;
   const subjectCoverageComplete = inventoryState.valid && rows.every((row) => !row.validation_errors.some((error) => /subject inventory|inventory member|observations|subject_id|applicable subject/i.test(error)));
   const blockers = rows.filter((row) => {
@@ -1003,6 +1084,15 @@ export function evaluateReleaseGate(input, options = {}) {
     rows,
     verdict: releaseEligible ? "SHIP" : "HOLD",
     release_eligible: releaseEligible,
+    /* P0-1: this gate verifies byte consistency of a caller-supplied local ledger. Without an
+       independent producer attestation (signature / CI attestation verified with a key from
+       outside the ledger) its SHIP is explicitly advisory, never release authority. */
+    authority: {
+      level: "advisory",
+      attested: false,
+      basis: "local-ledger",
+      note: "Ledger rows, observations and subject inventory are caller-supplied; hashes prove consistency, not that an approved producer executed the probes. Treat SHIP as advisory until an external attestation is verified.",
+    },
     blockers: uniqueBlockers,
     decision_card: buildDecisionCard({ verdict: releaseEligible ? "SHIP" : "HOLD", blockers: uniqueBlockers, rows, validation, artifact: inspected.artifact, catalog: { path: CATALOG_PATH, sha256: loaded.sha256 }, execution: execution.policy }),
     validation,

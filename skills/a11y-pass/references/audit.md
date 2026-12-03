@@ -70,9 +70,15 @@ to focus targets so they aren't obscured (2.4.11):
   The live region must exist in the DOM before you write into it.
 - **Route changes (SPA):** move focus to the new page's `<h1>`/main and/or announce the
   new title — otherwise SR/keyboard users are stranded.
-- **Modals/dialogs:** `role="dialog"` + `aria-modal="true"` + label; trap focus inside;
-  Esc closes; **return focus** to the trigger on close; mark background `inert`/
-  `aria-hidden`.
+- **Modals/dialogs:** Prefer native `<dialog>.showModal()` (handles top-layer, inert
+  background, Escape dismiss, and focus return automatically); fall back to `role="dialog"`
+  + `aria-modal="true"` + focus trap + `inert` background only when native `<dialog>` cannot
+  be used. On narrow/mobile viewports, ensure **mobile modal escape reachability**: provide
+  a `≥44px` thumb-zone Dismiss/Close control in the bottom bar/sheet within `100dvh` and
+  `env(safe-area-inset-bottom)` so users are never stranded by a tiny notch-clipped `×`.
+- **Anchored popovers & coachmarks:** Use native `popover` / tethered positioning with a
+  visual caret, Escape + light-dismiss, and keyboard focus reachability (never detached
+  hover-only boxes).
 - **Disclosure/accordion:** `aria-expanded` on the trigger; `aria-controls` the panel.
 
 ## 8. Media & motion

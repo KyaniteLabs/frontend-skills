@@ -42,9 +42,9 @@ Before → After:
 - Provide a "reduce motion / focus" affordance where motion is core.
 
 ## 6. Reading support (dyslexia-aware)
-- line-height ~1.5; measure 45–75ch; **ragged-left, never justify**; no long ALL-CAPS;
+- line-height ~1.5; measure 45–75ch; **flush-start, ragged-end (left-aligned, ragged-right in LTR), never justify**; no long ALL-CAPS;
   generous spacing; real text (not text baked into images) so it can be read aloud/zoomed.
-- **Off-white ground + softened ink**, not #fff/#000 glare (still ≥ WCAG minimums).
+- **Evaluate glare and reading comfort in context** (aligning with `theming`): softened paper/ink often eases sustained reading, while pure `#fff`/`#000` remains valid for stark systems or user-selected high contrast—always verify contrast ratios rather than banning `#fff`/`#000` as a diagnostic rule.
 - Pair text with icons; spell-tolerant search/inputs (forgive typos).
 - Support the 1.4.12 text-spacing overrides without breakage (see `web-typography`).
 
@@ -59,4 +59,4 @@ Before → After:
 - Reading level ≈ grade 8 (or lower for consumer) — sanity-check with any readability metric.
 - Zero autoplay; all motion has an off path; `prefers-reduced-motion` respected.
 - No step requires data only available on a previous step.
-- Body line-height ≥ 1.5; measure ≤ 75ch; background not pure #fff; text not pure #000.
+- Body line-height ≥ 1.5; measure ≤ 75ch; flush-start, ragged-end prose; reading-surface glare evaluated in context (never forced off-white if stark/high-contrast mode is intended).

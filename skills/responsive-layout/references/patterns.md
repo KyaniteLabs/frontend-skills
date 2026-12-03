@@ -66,10 +66,24 @@ the *shape* (e.g. nav → hamburger), not to do work the patterns already do.
 - **`fr`** for grid track shares; **`%`** sparingly; **`min()/max()/clamp()`** for
   fluid sizing (`width: min(100% - 2rem, 72rem)`).
 - **`ch`** for measure (text width — see web-typography); **`rem`** for spacing.
-- **Viewport height:** prefer **`dvh`/`svh`/`lvh`** over `vh` on mobile — `100vh`
-  overflows under mobile browser chrome; `100dvh` accounts for it.
+- **Viewport height:** use **`100svh`** for static full-height shells (avoids address-bar
+  jump) and **`100dvh`** for dynamic overlays/modals so content survives mobile virtual
+  keyboards; never rely on raw `100vh`.
 - Keep a `min-width: 0` (or `overflow: hidden`/`min-inline-size:0`) on flex/grid
   children with long content — the #1 cause of mystery horizontal scroll.
+
+## Overlays, Mobile Modal Escape Reachability & Anchored Popovers (2026 Ergonomics)
+
+- **Mobile modal escape reachability:** Never trap a tall mobile modal behind a tiny `24px`
+  `×` wedged into the top-right corner (out of thumb reach or clipped under notches /
+  Dynamic Island). Dock mobile sheets toward the bottom or provide a persistent sticky
+  footer bar with `≥44px` Dismiss / Done targets, cap height with `max-height: 100dvh`,
+  and pad the bottom edge with `padding-block-end: max(1rem, env(safe-area-inset-bottom))`.
+- **Anchored vs. detached popovers & coachmarks:** Popovers, tooltips, and onboarding
+  coachmarks must visually tether to their trigger (directional stem/caret + CSS Anchor
+  Positioning `anchor-name` / `position-anchor` / `position-try-fallbacks: flip-block,
+  flip-inline` or viewport-clamped positioning), follow scroll without drifting offscreen,
+  and support Escape + outside-click light-dismiss. Never float a detached card in mid-air.
 
 ## Navigation
 

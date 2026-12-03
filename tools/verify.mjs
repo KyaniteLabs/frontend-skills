@@ -328,7 +328,8 @@ function assertGateAuditParses() {
   }
   if (!/getComputedStyle/.test(text)) fail(`${rel(path)} no longer audits computed style`);
   if (!/\[hidden\]/.test(text)) fail(`${rel(path)} lost the hidden-defeated-by-CSS check`);
-  if (!/light DOM only/.test(text)) fail(`${rel(path)} lost the light-DOM scope caveat`);
+  // gate-audit walks open shadow roots and same-origin iframes; it must still state what it cannot see.
+  if (!/closed shadow roots and cross-origin iframes are not audited/.test(text)) fail(`${rel(path)} lost the scope caveat (closed shadow roots / cross-origin iframes)`);
 }
 
 function assertSkipLinksLeadFocusOrder() {

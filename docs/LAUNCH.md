@@ -1,7 +1,7 @@
 # Launch kit: TasteCheck
 
 <!-- release-facts:v1:start -->
-Release inventory: v1.7.1 · 20 skills · 20 canonical commands · 1 alias · 21 command files · 8 gallery systems.
+Release inventory: v2.0.0 · 20 skills · 20 canonical commands · 1 alias · 21 command files · 8 gallery systems.
 <!-- release-facts:v1:end -->
 
 Public copy for launch. One promise runs through every post: **your AI-built UI
@@ -111,7 +111,7 @@ the result.
 ## Posting checklist
 
 - Use the before/after image; verify the repo and gallery links right before posting.
-- Public install is git clone + `./tastecheck/install.sh`. Do not claim an npm audit CLI.
+- Lead with git clone + `./tastecheck/install.sh`. The CLI (`bin/tastecheck.mjs`, including `audit`) also ships in the npm package `@kyanitelabs/tastecheck`; check the published version on npm before quoting it, because it can lag the repository.
 - Stagger channels so feedback from one improves the next.
 - Describe `npm test` as repository verification, not proof of better design.
 - Treat recurring objections as product input; do not argue with taste preferences.

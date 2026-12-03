@@ -1,9 +1,8 @@
 # Tufte & Genres — the synthesis
 
 Read when choosing a genre or diagnosing a bad chart. This is an independent synthesis
-of Edward Tufte's *The Visual Display of Quantitative Information* (VDQI) and the
-gnurio/tufte-vdqi-plugin — credited, expressed in our own words. For deep, page-cited
-scoring use `assess-graphical-excellence` when that specialist skill is available.
+of Edward Tufte's *The Visual Display of Quantitative Information* (VDQI), extended for
+web interfaces and precision instrumentation.
 
 ## Data-ink (the core idea)
 **Data-ink ratio = ink that encodes data ÷ total ink.** Typical charts sit at 0.1–0.2;
@@ -23,7 +22,7 @@ Fix: zero-baseline bars; encode magnitude with **length or position**, one dimen
 - **The dreaded grid** — gridlines darker/heavier than the data marks; the cage dominates.
 - **The duck** — decoration *is* the chart; style and dimensionality exceed the data
   (3-D bars, pictorial volumes, themed skins).
-- **Decoration** — ornament with zero information (clip-art, textures, bevels, shadows).
+- **Decoration** — ornament with zero information (clip-art, fake 3-D reflections, decorative gradients on data bars). Distinguish this from **functional tactile/instrument craft** (recessed meter wells, calibrated major/minor vernier ticks, specular control bezels), which carries real spatial and scale information.
 If a chart exhibits any of these, remove it; don't "balance" it.
 
 ## The genre playbook (reach past the default)
@@ -57,7 +56,22 @@ Direct labels remove that tax and a whole block of non-data-ink.
 - Bars: zero baseline, gaps < bar width, direct value labels, no border.
 - Lines: 1.5–2px, distinguishable by label + position (not color alone), no marker
   unless points matter.
-- Axes: range-frame; ticks only where labeled; faint hairline grid *only* if it aids
-  reading exact values, and lighter than the data.
+- Axes: range-frame for editorial charts; faint hairline grid *only* if it aids reading
+  exact values, and lighter than the data.
 - Color: sequential/diverging from a real scale (OKLCH via `color-system`), ≤5 hues,
   categorical hues distinguishable for color-blind viewers.
+
+## Instrumentation, Vernier Scales & Live Telemetry (2026 Pro-Tool Craft)
+Editorial charts maximize empty ink; **calibrated instruments** (timelines, gain faders,
+oscilloscopes, transport bars, telemetry benches) carry higher functional tick density:
+- **Proportional vernier subdivisions:** Pair labeled major ticks (e.g., every 10 or 6 units)
+  with shorter, lower-contrast minor ticks (every 2 or 1 units) computed from exact linear
+  or logarithmic scale math. Every tick position must map to a real unit—never draw
+  uncalibrated "decorative ruler" marks.
+- **Stable axes on live telemetry:** Fix or hysteresis-lock axis bounds during streaming
+  updates so traces and meters do not jitter wildly on minor fluctuations.
+- **Zero-jitter numeric readouts:** Mandate `font-variant-numeric: tabular-nums lining-nums`
+  (plus `slashed-zero` for IDs/channels), decimal-point alignment, and thin-space unit
+  kerning (`margin-inline-start: 0.18em` on `<span class="unit">ms</span>`).
+- **Accessible streaming updates:** Throttle `aria-live="polite"` announcements (or expose
+  a frozen snapshot / table toggle) so live telemetry never floods screen readers.

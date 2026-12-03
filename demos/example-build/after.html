@@ -43,7 +43,7 @@ h1 em{font-style:italic;color:var(--accent)}
   background:var(--accent-fill);color:var(--paper);border:1px solid var(--accent-fill);
   border-radius:2px;padding:.7em 1.4em;cursor:pointer;
   transition:background-color 160ms cubic-bezier(.16,1,.3,1),transform 120ms ease}
-.btn:hover{background:var(--accent-800)}
+.btn:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
 .btn:active{transform:translateY(1px)}
 .btn:focus-visible{outline:2px solid var(--text);outline-offset:3px}
 .btn-ghost{background:transparent;color:var(--text);border:1px solid var(--text);}
@@ -52,10 +52,11 @@ h1 em{font-style:italic;color:var(--accent)}
 /* SIGNATURE — oversized serif index numerals (the committed motif) */
 .index{display:grid;grid-template-columns:repeat(3,1fr);gap:0;
   border-top:1px solid var(--text);margin-top:clamp(2rem,1rem + 3vw,4rem)}
-.item{padding:1.75rem 1.5rem 1.75rem 0;border-right:1px solid var(--rule)}
-.item:last-child{border-right:0}
+.item{padding:1.75rem 1.5rem;border-right:1px solid var(--rule)}
+.item:first-child{padding-left:0}
+.item:last-child{border-right:0;padding-right:0}
 @media (max-width:760px){.index{grid-template-columns:1fr}
-  .item{border-right:0;border-bottom:1px solid var(--rule);padding-right:0}}
+  .item{border-right:0;border-bottom:1px solid var(--rule);padding:1.5rem 0}}
 .num{font-family:var(--font-display);font-weight:700;font-size:var(--step-4);
   line-height:.9;color:var(--accent);font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 .item h3{font-family:var(--font-display);font-weight:700;font-size:var(--step-1);
@@ -110,11 +111,11 @@ h1 em{font-style:italic;color:var(--accent)}
         <p>Suppliers, lead times, and budgets in view — so the 86 list stays short.</p></article>
     </section>
 
-    <section class="stats" aria-labelledby="results-title">
-      <h2 id="results-title" class="sr-only">Results</h2>
-      <div class="stat"><div class="n">2,400</div><div class="l">kitchens running it</div></div>
-      <div class="stat"><div class="n">31%</div><div class="l">less food waste</div></div>
-      <div class="stat"><div class="n">6&nbsp;min</div><div class="l">to set up</div></div>
+    <section class="stats" aria-labelledby="results-title" data-tastecheck-exhibit>
+      <h2 id="results-title" class="sr-only">Measured kitchen outcomes</h2>
+      <div class="stat"><div class="n">2,400</div><div class="l">active kitchens (Q2 2026 audit)</div></div>
+      <div class="stat"><div class="n">31%</div><div class="l">median waste reduction over 90 days</div></div>
+      <div class="stat"><div class="n">6&nbsp;min</div><div class="l">median initial station setup</div></div>
     </section>
   </main>
 </div>

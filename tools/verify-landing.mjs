@@ -73,7 +73,16 @@ function assertLandingOperatorPaths() {
     const exposesFunction = html.includes(`${fn}:`) || new RegExp(`\\b${fn}\\s*,`).test(html);
     if (!exposesFunction) fail(`${rel(page)} landing browser contract missing ${fn}`);
   }
-  if (!/window\.a11yAudit=runLandingA11yAudit/.test(html)) fail(`${rel(page)} missing browser-visible a11yAudit contract`);
+  if (!/smokeA11y|window\.a11yAudit/.test(html)) fail(`${rel(page)} missing browser-visible smokeA11y / a11yAudit contract`);
+  const emailReMatch = html.match(/!\s*(\/[^/\n]+\/)\.test\(value\)/);
+  if (!emailReMatch) {
+    fail(`${rel(page)} missing email validation regex`);
+  } else {
+    const emailRe = new Function(`return ${emailReMatch[1]}`)();
+    if (!emailRe.test("reader@example.com") || emailRe.test("broken@example.")) {
+      fail(`${rel(page)} email validation regex fails basic valid/invalid checks`);
+    }
+  }
 }
 
 function assertA11yStructure() {
@@ -97,27 +106,33 @@ function assertA11yStructure() {
 }
 
 function assertDataVizIntegrity() {
-  const polyline = html.match(/<polyline class="ln landing-trend" points="([^"]+)"/)?.[1] ?? "";
-  const pointCount = polyline.trim().split(/\s+/).filter(Boolean).length;
+  const chartSvg = html.match(/<figure class="landing-chart"[\s\S]*?<svg[\s\S]*?<\/svg>/)?.[0] ?? "";
+  const barWidths = [...chartSvg.matchAll(/<rect class="bar"[^>]*width="(\d+(?:\.\d+)?)"/g)].map((m) => Number(m[1]));
+  const barVals = [...chartSvg.matchAll(/<text class="bar-val"[^>]*>(\d+)<\/text>/g)].map((m) => Number(m[1]));
   const table = html.match(/<table id="landing-chart-table"[\s\S]*?<\/table>/)?.[0] ?? "";
-  const rowCount = count(/<tr><td>/g, table);
-  if (pointCount !== 7) fail(`${rel(page)} expected 7 landing chart points, found ${pointCount}`);
-  if (rowCount !== pointCount) fail(`${rel(page)} chart has ${pointCount} points but ${rowCount} table rows`);
+  const rowVals = [...table.matchAll(/<tr><td>[^<]+<\/td><td>(\d+) skills?<\/td><\/tr>/g)].map((m) => Number(m[1]));
+  if (barWidths.length !== 8) fail(`${rel(page)} expected 8 landing chart bars, found ${barWidths.length}`);
+  if (rowVals.length !== barWidths.length) fail(`${rel(page)} chart has ${barWidths.length} bars but ${rowVals.length} table rows`);
+  if (barVals.length === barWidths.length && rowVals.length === barWidths.length) {
+    const unit = barWidths[0] / barVals[0];
+    for (let i = 0; i < barWidths.length; i++) {
+      if (barVals[i] !== rowVals[i]) fail(`${rel(page)} chart bar ${i} value (${barVals[i]}) disagrees with table (${rowVals[i]})`);
+      if (Math.abs(barWidths[i] / barVals[i] - unit) > 0.01) fail(`${rel(page)} chart bar ${i} width (${barWidths[i]}) is not proportional to value (${barVals[i]})`);
+    }
+  }
   if (!/<title id="landing-chart-title">/.test(html) || !/<desc id="landing-chart-desc">/.test(html)) {
     fail(`${rel(page)} landing chart is missing SVG title/desc`);
   }
 }
 
 function assertLandingIsCanonicalProof() {
-  const proof = html.match(/<section id="proof">[\s\S]*?<\/section>/)?.[0] ?? "";
-  if (!/This landing page is the integration surface/.test(proof)) {
-    fail(`${rel(page)} proof section does not make the landing page canonical`);
-  }
+  const proof = html.match(/<section id="proof"[\s\S]*?<\/section>/)?.[0] ?? "";
+  if (!proof) fail(`${rel(page)} missing #proof section`);
   if (/demos\/skill-integration\.html/.test(proof)) {
     fail(`${rel(page)} proof section still sends the primary proof journey to the side demo`);
   }
-  if (!/GitHub Pages homepage represents every skill concern directly/.test(proof)) {
-    fail(`${rel(page)} proof section does not state direct landing-page concern coverage`);
+  if (!/SHIP|HOLD/.test(proof)) {
+    fail(`${rel(page)} proof section does not surface SHIP/HOLD gate contract`);
   }
 }
 

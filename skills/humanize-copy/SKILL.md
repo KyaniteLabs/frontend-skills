@@ -38,12 +38,23 @@ metrics, anecdotes, testimony, or personal voice.
 Compare revision to source; apply `references/writing-constitution.md`, then use kill-list and
 rhythm references as detectors after meaning is settled.
 
-## Detect formula before replacing words
+## Detect formula & dev-artifact leaks before replacing words
 
 The kill list is a detector, not a ban. Inspect buzzwords, ceremonial hooks, manufactured
-contrast, repeated rule-of-three/em-dash cadence, hedges, and generic metaphor. Preserve
-technical, legal, and brand terms. When it fires, name the subject, state the consequence, or
-remove the sentence; a fancier synonym is not repair.
+contrast, repeated rule-of-three/em-dash cadence, hedges, and 2026 product clichés ("quietly",
+"opinionated", "craft-first", "zero-friction"). Preserve technical, legal, and brand terms.
+When it fires, name the subject, state the consequence, or remove the sentence; a fancier
+synonym is not repair.
+
+### Production Copy & Dev-Artifact Hygiene Gate (Fail-Closed)
+
+Before shipping ANY user-facing copy, scan rendered text for internal/dev artifacts that
+never belong in production UI:
+- **Dev markers:** `INTERNAL`, `TODO`, `FIXME`, `WIP`, `DO NOT SHIP`, `dev-note`, harness instructions.
+- **Host / container paths:** `/Users/`, `/home/`, `/app/`, `/workspace/`, `/workspaces/`, `/srv/`, `/opt/`, `C:\Users\`.
+- **Unrendered / raw runtime tokens:** `undefined`, `NaN`, `[object Object]`, `{{...}}`, raw `snake_case` or `camelCase` enum/error keys exposed to end users.
+
+Remove or translate every hit into plain user-facing prose before passing.
 
 ## Worked transformation
 

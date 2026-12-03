@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import {
   createReadStream, existsSync, mkdirSync, readdirSync, lstatSync, readlinkSync,
-  readFileSync, writeFileSync, statSync,
+  readFileSync, writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -10,8 +10,12 @@ import { dirname, extname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadCatalog } from "./catalog.mjs";
 import {
-  Blocked, countStatuses, createRunState, exitCodeFor, pathStatusFor, runnerProvenance,
+  Blocked, countStatuses, createRunState, exitCodeFor, failureKindFor, pathStatusFor, runnerProvenance,
 } from "./run-state.mjs";
+import {
+  SANDBOX_MODE, UsageError, binaryProvenance, describeThrown, expectExit, killAllChildren, parseRunnerArgs,
+  readSandboxHostFacts, resolveStaticPath, runChild, sandboxEnv, selectSandboxMode,
+} from "./runner-lib.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE_BIN = resolve(ROOT, "bin/tastecheck.mjs");
@@ -60,7 +64,7 @@ async function findChrome() {
   return null;
 }
 
-function minimalEnv(home, chromePath, stateRoot = home) {
+function minimalEnv(home, chromePath, stateRoot, tempDir, sandboxMode) {
   const result = {};
   const allow = ["PATH", "SystemRoot", "WINDIR", "PATHEXT", "COMSPEC", "LANG", "LC_ALL", "LC_CTYPE", "TZ"];
   for (const key of allow) if (process.env[key]) result[key] = process.env[key];
@@ -70,10 +74,12 @@ function minimalEnv(home, chromePath, stateRoot = home) {
   result.XDG_DATA_HOME = join(stateRoot, "data");
   result.XDG_CACHE_HOME = join(stateRoot, "cache");
   result.XDG_STATE_HOME = join(stateRoot, "state");
-  result.TMPDIR = tmpdir();
+  result.TMPDIR = tempDir;
   result.TMP = result.TMPDIR;
   result.TEMP = result.TMPDIR;
-  result.CI = "1";
+  /* CI is NOT forced: cdp-qa launches Chrome sandboxed unless CI is set (or it runs as root).
+     sandboxEnv adds CI=1 only when selectSandboxMode chose no-sandbox for this host. */
+  Object.assign(result, sandboxEnv(sandboxMode));
   if (chromePath) {
     result.TASTECHECK_CHROME = chromePath;
     result.CHROME_PATH = chromePath;
@@ -121,47 +127,36 @@ function assertNoRepositoryLinks(home) {
   }
 }
 
-function childCommand(ctx, label, executable, args, options = {}) {
+/* Children run in their own process group with a runner-owned timeout; a timeout kills the
+   whole group (SIGTERM, then SIGKILL after a grace period). status stays null when the child
+   did not exit on its own; assertExit turns that into a TIMEOUT/SIGNAL failure, never exit 1. */
+async function childCommand(ctx, label, executable, args, options = {}) {
   const cwd = options.cwd || ROOT;
   ctx.log(`$ ${label} ${JSON.stringify(args)}`);
-  const result = spawnSync(executable, args, {
-    cwd,
-    env: ctx.env,
-    encoding: "utf8",
-    timeout: options.timeout || 120_000,
-    maxBuffer: 12 * 1024 * 1024,
-  });
-  ctx.log(`exit: ${result.status === null ? "null" : result.status}${result.signal ? `; signal: ${result.signal}` : ""}`);
+  const result = await runChild(executable, args, { cwd, env: ctx.env, timeoutMs: options.timeout || 120_000 });
+  ctx.log(`exit: ${result.status === null ? "null" : result.status}${result.signal ? `; signal: ${result.signal}` : ""}${result.timedOut ? `; TIMEOUT after ${result.timeoutMs} ms (process group killed)` : ""}`);
   if (result.error) ctx.log(`spawn error: ${result.error.message}`);
   if (result.stdout) ctx.log(`stdout:\n${result.stdout.replace(/\n$/, "")}`);
   if (result.stderr) ctx.log(`stderr:\n${result.stderr.replace(/\n$/, "")}`);
-  return { status: result.status ?? 1, stdout: result.stdout || "", stderr: result.stderr || "", error: result.error };
+  return result;
 }
 
 function assertExit(result, expected, description) {
-  requireThat(result.status === expected, `${description}: expected exit ${expected}, got ${result.status}${result.error ? ` (${result.error.message})` : ""}`);
+  const mismatch = expectExit(result, expected, description);
+  if (mismatch) fail(mismatch);
 }
 
 async function startStaticServer() {
+  /* Loopback-only. resolveStaticPath refuses dot-path segments (/.git/config) with 403 and
+     directories without index.html with 404: no directory listings. */
   const server = createServer((request, response) => {
-    let pathname;
-    try { pathname = decodeURIComponent(new URL(request.url || "/", "http://127.0.0.1").pathname); }
-    catch { response.writeHead(400).end("bad URL"); return; }
-    const relativePath = pathname.replace(/^\/+/, "") || "index.html";
-    let file = resolve(ROOT, relativePath);
-    if (file !== ROOT && !file.startsWith(`${ROOT}${sep}`)) { response.writeHead(403).end("forbidden"); return; }
-    if (!existsSync(file)) { response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("not found"); return; }
     try {
-      const stat = statSync(file);
-      if (stat.isDirectory()) {
-        const index = join(file, "index.html");
-        if (existsSync(index)) file = index;
-        else {
-          const entries = readdirSync(file).sort().map((entry) => `<li><a href="${encodeURIComponent(entry)}">${escapeHtml(entry)}</a></li>`).join("");
-          response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><title>Index</title><ul>${entries}</ul>`);
-          return;
-        }
+      const resolved = resolveStaticPath(ROOT, request.url);
+      if (resolved.status !== 200) {
+        response.writeHead(resolved.status, { "Content-Type": "text/plain; charset=utf-8" }).end(resolved.reason);
+        return;
       }
+      const file = resolved.file;
       response.writeHead(200, { "Content-Type": MIME.get(extname(file).toLowerCase()) || "application/octet-stream", "Cache-Control": "no-store" });
       createReadStream(file).on("error", () => { if (!response.headersSent) response.writeHead(500); response.end("read error"); }).pipe(response);
     } catch {
@@ -174,10 +169,6 @@ async function startStaticServer() {
   });
   const address = server.address();
   return { server, origin: `http://127.0.0.1:${address.port}` };
-}
-
-function escapeHtml(value) {
-  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
 async function readUiState(page) {
@@ -205,7 +196,7 @@ function assertValidUiState(state, label) {
   for (const dimension of DIMENSIONS) requireThat(state.attrs[dimension] === state.row[dimension], `${label}: data-${dimension} does not match inventory row ${state.id}`);
 }
 
-async function getBrowser(runtime, home, stateRoot) {
+async function getBrowser(runtime, home, stateRoot, tempDir) {
   if (!runtime.chrome) throw new Blocked("Chromium/Chrome is not installed or could not be launched");
   if (runtime.browser) return runtime.browser;
   let playwright;
@@ -215,11 +206,12 @@ async function getBrowser(runtime, home, stateRoot) {
     runtime.browser = await playwright.chromium.launch({
       headless: true,
       executablePath: runtime.chrome.executable,
-      args: ["--no-sandbox", "--disable-dev-shm-usage"],
-      env: minimalEnv(home, runtime.chrome.executable, stateRoot),
+      chromiumSandbox: runtime.sandbox.mode === SANDBOX_MODE.SANDBOXED,
+      args: runtime.sandbox.mode === SANDBOX_MODE.SANDBOXED ? ["--disable-dev-shm-usage"] : ["--no-sandbox", "--disable-dev-shm-usage"],
+      env: minimalEnv(home, runtime.chrome.executable, stateRoot, tempDir, runtime.sandbox.mode),
       timeout: 30_000,
     });
-    runtime.log(`browser: ${runtime.chrome.version}`);
+    runtime.log(`browser: ${runtime.chrome.version} (${runtime.sandbox.mode})`);
     return runtime.browser;
   } catch (error) {
     throw new Blocked(`Chromium launch failed: ${error.message}`);
@@ -228,7 +220,7 @@ async function getBrowser(runtime, home, stateRoot) {
 
 async function newUiPage(runtime, home, ctx, suffix = "") {
   if (!runtime.staticServer) runtime.staticServer = await startStaticServer();
-  const browser = await getBrowser(runtime, home, ctx.stateRoot);
+  const browser = await getBrowser(runtime, home, ctx.stateRoot, ctx.tempDir);
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
   if (ctx.id === "U5") {
     try { await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: runtime.staticServer.origin }); }
@@ -265,27 +257,30 @@ async function runPath(path, runtime, outputDir) {
   const lines = [`# ${path.id} — ${path.surface}`, `Action: ${path.action}`, `Expected: ${path.expected}`, `Fixtures: ${path.fixtures.join(", ") || "none"}`];
   const home = runtime.runState.home(path.id);
   const stateRoot = runtime.runState.xdg(path.id);
+  const tempDir = runtime.runState.tmp(path.id);
   mkdirSync(home, { recursive: true });
-  const env = minimalEnv(home, runtime.chrome?.executable, stateRoot);
+  const env = minimalEnv(home, runtime.chrome?.executable, stateRoot, tempDir, runtime.sandbox.mode);
   const ctx = {
     id: path.id,
     env,
     home,
     stateRoot,
+    tempDir,
     log: (line) => lines.push(String(line)),
     exec: (label, executable, args, options) => childCommand(ctx, label, executable, args, options),
     cli: (args, options) => childCommand(ctx, "node bin/tastecheck.mjs", process.execPath, [PACKAGE_BIN, ...args], options),
     profile: (args, options) => childCommand(ctx, "node bin/tastecheck.mjs profile", process.execPath, [PACKAGE_BIN, "profile", ...args], options),
   };
-  let failure = null;
+  let threw = false;
+  let failure;
   const started = Date.now();
   try {
     requireThat(readdirSync(home).length === 0, `${path.id}: HOME must be empty before its operator path starts`);
-    ctx.log("HOME starts empty; XDG config/data/cache/state are isolated separately");
+    ctx.log("HOME starts empty; XDG config/data/cache/state and TMPDIR are isolated per path");
     switch (path.operation) {
       case "install.bash-fresh": {
         if (!findOnPath("bash")) throw new Blocked("bash is required for install.sh operator paths");
-        const result = ctx.exec("bash install.sh", "bash", [resolve(ROOT, "install.sh"), "--no-commands"]);
+        const result = await ctx.exec("bash install.sh", "bash", [resolve(ROOT, "install.sh"), "--no-commands"]);
         assertExit(result, 0, path.id);
         ctx.log(`verified skill symlinks: ${assertSkillLinks(home)}`);
         break;
@@ -293,7 +288,7 @@ async function runPath(path, runtime, outputDir) {
       case "install.bash-idempotent": {
         if (!findOnPath("bash")) throw new Blocked("bash is required for install.sh operator paths");
         for (let index = 1; index <= 2; index++) {
-          const result = ctx.exec(`bash install.sh pass ${index}`, "bash", [resolve(ROOT, "install.sh"), "--no-commands"]);
+          const result = await ctx.exec(`bash install.sh pass ${index}`, "bash", [resolve(ROOT, "install.sh"), "--no-commands"]);
           assertExit(result, 0, `${path.id} pass ${index}`);
           ctx.log(`pass ${index} verified links: ${assertSkillLinks(home)}`);
         }
@@ -301,53 +296,53 @@ async function runPath(path, runtime, outputDir) {
       }
       case "install.bash-uninstall": {
         if (!findOnPath("bash")) throw new Blocked("bash is required for install.sh operator paths");
-        assertExit(ctx.exec("bash install.sh install", "bash", [resolve(ROOT, "install.sh"), "--no-commands"]), 0, `${path.id} install`);
+        assertExit(await ctx.exec("bash install.sh install", "bash", [resolve(ROOT, "install.sh"), "--no-commands"]), 0, `${path.id} install`);
         assertSkillLinks(home);
-        assertExit(ctx.exec("bash install.sh uninstall", "bash", [resolve(ROOT, "install.sh"), "--uninstall"]), 0, `${path.id} uninstall`);
+        assertExit(await ctx.exec("bash install.sh uninstall", "bash", [resolve(ROOT, "install.sh"), "--uninstall"]), 0, `${path.id} uninstall`);
         assertNoRepositoryLinks(home);
         break;
       }
       case "install.node-fresh": {
-        assertExit(ctx.cli(["install", "--no-commands"]), 0, path.id);
+        assertExit(await ctx.cli(["install", "--no-commands"]), 0, path.id);
         ctx.log(`verified skill symlinks: ${assertSkillLinks(home)}`);
         break;
       }
       case "install.node-uninstall": {
-        assertExit(ctx.cli(["install", "--no-commands"]), 0, `${path.id} install`);
+        assertExit(await ctx.cli(["install", "--no-commands"]), 0, `${path.id} install`);
         assertSkillLinks(home);
-        assertExit(ctx.cli(["uninstall"]), 0, `${path.id} uninstall`);
+        assertExit(await ctx.cli(["uninstall"]), 0, `${path.id} uninstall`);
         assertNoRepositoryLinks(home);
         break;
       }
       case "cli.version": {
-        const result = ctx.cli(["--version"]);
+        const result = await ctx.cli(["--version"]);
         assertExit(result, 0, path.id);
         requireThat(result.stdout.trim() === String(readPackage().version), `version output ${JSON.stringify(result.stdout.trim())} differs from package.json`);
         break;
       }
       case "cli.usage": {
-        const result = ctx.cli([]);
+        const result = await ctx.cli([]);
         assertExit(result, 0, path.id);
         requireThat(/Usage:/.test(result.stdout) && result.stderr === "", "usage did not print cleanly to stdout");
         break;
       }
       case "cli.unknown": {
-        const result = ctx.cli(["bogus-command"]);
+        const result = await ctx.cli(["bogus-command"]);
         assertExit(result, 2, path.id);
         requireThat(/unknown command: bogus-command/.test(result.stderr) && /Usage:/.test(result.stderr), "unknown-command error or usage text missing");
         break;
       }
       case "profile.show-empty": {
-        const result = ctx.profile(["show"]);
+        const result = await ctx.profile(["show"]);
         assertExit(result, 0, path.id);
         requireThat(/entries: 0/.test(result.stdout) && /every tell is judged by the defaults/.test(result.stdout), "empty profile/default behavior was not reported");
         requireThat(!existsSync(join(home, ".tastecheck", "profile.json")), "show unexpectedly created profile state");
         break;
       }
       case "profile.accept-reject": {
-        assertExit(ctx.profile(["accept", "uniform-card-grid", "--reason", "intentional product catalog"]), 0, `${path.id} accept`);
-        assertExit(ctx.profile(["reject", "pill-cta", "--reason", "do not ship template CTA"]), 0, `${path.id} reject`);
-        const shown = ctx.profile(["show"]);
+        assertExit(await ctx.profile(["accept", "uniform-card-grid", "--reason", "intentional product catalog"]), 0, `${path.id} accept`);
+        assertExit(await ctx.profile(["reject", "pill-cta", "--reason", "do not ship template CTA"]), 0, `${path.id} reject`);
+        const shown = await ctx.profile(["show"]);
         assertExit(shown, 0, `${path.id} show`);
         requireThat(/uniform-card-grid: accept/.test(shown.stdout) && /pill-cta: reject/.test(shown.stdout) && /entries: 2/.test(shown.stdout), "accept/reject decisions not visible in show");
         break;
@@ -355,38 +350,38 @@ async function runPath(path, runtime, outputDir) {
       case "profile.export-import": {
         const exportFile = resolve(outputDir, "fixtures", "C6-profile-export.json");
         mkdirSync(dirname(exportFile), { recursive: true });
-        assertExit(ctx.profile(["accept", "uniform-card-grid", "--reason", "round-trip fixture"]), 0, `${path.id} accept`);
-        assertExit(ctx.profile(["export", exportFile]), 0, `${path.id} export`);
+        assertExit(await ctx.profile(["accept", "uniform-card-grid", "--reason", "round-trip fixture"]), 0, `${path.id} accept`);
+        assertExit(await ctx.profile(["export", exportFile]), 0, `${path.id} export`);
         const exported = JSON.parse(readFileSync(exportFile, "utf8"));
         requireThat(exported.entries.length === 1 && exported.entries[0].tell === "uniform-card-grid", "export did not contain the expected profile entry");
-        assertExit(ctx.profile(["reset", "--yes"]), 0, `${path.id} reset before import`);
-        assertExit(ctx.profile(["import", exportFile]), 0, `${path.id} import`);
-        const shown = ctx.profile(["show"]);
+        assertExit(await ctx.profile(["reset", "--yes"]), 0, `${path.id} reset before import`);
+        assertExit(await ctx.profile(["import", exportFile]), 0, `${path.id} import`);
+        const shown = await ctx.profile(["show"]);
         assertExit(shown, 0, `${path.id} show`);
         requireThat(/entries: 1/.test(shown.stdout) && /uniform-card-grid: accept/.test(shown.stdout), "import did not restore the exported decision");
         break;
       }
       case "profile.forget-reset": {
-        assertExit(ctx.profile(["accept", "uniform-card-grid", "--reason", "forget test"]), 0, `${path.id} first accept`);
-        const forgotten = ctx.profile(["forget", "uniform-card-grid"]);
+        assertExit(await ctx.profile(["accept", "uniform-card-grid", "--reason", "forget test"]), 0, `${path.id} first accept`);
+        const forgotten = await ctx.profile(["forget", "uniform-card-grid"]);
         assertExit(forgotten, 0, `${path.id} forget`);
         requireThat(/forgot 1 decision/.test(forgotten.stdout), "forget did not remove exactly one decision");
-        const shown = ctx.profile(["show"]);
+        const shown = await ctx.profile(["show"]);
         assertExit(shown, 0, `${path.id} show after forget`);
         requireThat(/entries: 0/.test(shown.stdout), "forgotten decision remains in profile");
-        assertExit(ctx.profile(["accept", "pill-cta"]), 0, `${path.id} second accept`);
+        assertExit(await ctx.profile(["accept", "pill-cta"]), 0, `${path.id} second accept`);
         const profileFile = join(home, ".tastecheck", "profile.json");
         requireThat(existsSync(profileFile), "profile was not created before reset");
-        assertExit(ctx.profile(["reset", "--yes"]), 0, `${path.id} reset`);
+        assertExit(await ctx.profile(["reset", "--yes"]), 0, `${path.id} reset`);
         requireThat(!existsSync(profileFile), "reset did not remove the profile file");
         break;
       }
       case "profile.invalid-import": {
-        assertExit(ctx.profile(["accept", "uniform-card-grid", "--reason", "preserve me"]), 0, `${path.id} seed profile`);
+        assertExit(await ctx.profile(["accept", "uniform-card-grid", "--reason", "preserve me"]), 0, `${path.id} seed profile`);
         const profileFile = join(home, ".tastecheck", "profile.json");
         const before = readFileSync(profileFile);
         const invalid = resolve(ROOT, "qa/fixtures/profile-invalid.json");
-        const result = ctx.profile(["import", invalid]);
+        const result = await ctx.profile(["import", invalid]);
         assertExit(result, 2, path.id);
         requireThat(/refused/.test(result.stderr), "invalid import did not fail closed with a refusal");
         requireThat(readFileSync(profileFile).equals(before), "invalid import changed the existing profile bytes");
@@ -399,19 +394,21 @@ async function runPath(path, runtime, outputDir) {
         const expected = path.operation === "audit.ship" ? { code: 0, verdict: "SHIP" } : { code: 1, verdict: "HOLD" };
         const evidenceDir = resolve(outputDir, "evidence", path.id);
         mkdirSync(evidenceDir, { recursive: true });
-        const result = ctx.cli(["audit", target, evidenceDir, "--json"], { timeout: 180_000 });
+        const result = await ctx.cli(["audit", target, evidenceDir, "--json"], { timeout: 180_000 });
         assertExit(result, expected.code, path.id);
         const evidenceFile = join(evidenceDir, "evidence.json");
         requireThat(existsSync(evidenceFile), "audit did not retain evidence.json");
         const evidence = JSON.parse(readFileSync(evidenceFile, "utf8"));
         requireThat(evidence.verdict === expected.verdict, `expected ${expected.verdict}, got ${evidence.verdict}`);
+        const expectSandbox = runtime.sandbox.mode === SANDBOX_MODE.SANDBOXED;
+        requireThat(evidence.browser?.sandbox === expectSandbox, `evidence.browser.sandbox is ${evidence.browser?.sandbox}, but the runner chose ${runtime.sandbox.mode}`);
         requireThat(evidence.probes && Object.keys(evidence.probes).length >= 10, "audit evidence does not contain the expected probe set");
         if (expected.verdict === "HOLD") requireThat(Object.values(evidence.probes).some((probe) => probe.status === "fail"), "HOLD has no failed probe evidence");
-        ctx.log(`evidence verdict: ${evidence.verdict}; probe count: ${Object.keys(evidence.probes).length}`);
+        ctx.log(`evidence verdict: ${evidence.verdict}; probe count: ${Object.keys(evidence.probes).length}; browser.sandbox: ${evidence.browser.sandbox}`);
         break;
       }
       case "audit.usage-error": {
-        const result = ctx.cli(["audit"]);
+        const result = await ctx.cli(["audit"]);
         assertExit(result, 2, path.id);
         requireThat(/missing <url-or-path>/.test(result.stderr) && /Usage: tastecheck audit/.test(result.stderr), "missing-target usage error was not printed");
         break;
@@ -554,6 +551,8 @@ async function runPath(path, runtime, outputDir) {
           ["/", 200, "text/html"], ["/tasteroll.html", 200, "text/html"], ["/samples/", 200, "text/html"],
           ["/samples/tasteroll/", 200, "text/html"], ["/skills.json", 200, "application/json"],
           ["/index.html", 200, "text/html"], ["/qa-path-that-does-not-exist", 404, "text/plain"],
+          ["/.git/config", 403, "text/plain"], ["/samples/%2e%2e/.gitignore", 403, "text/plain"],
+          ["/qa/", 404, "text/plain"],
         ];
         for (const [endpoint, expectedStatus, expectedType] of endpoints) {
           const response = await fetch(`${runtime.staticServer.origin}${endpoint}`);
@@ -570,26 +569,28 @@ async function runPath(path, runtime, outputDir) {
         fail(`no implementation for catalog operation ${path.operation}`);
     }
   } catch (error) {
+    threw = true;
     failure = error;
   }
-  const status = pathStatusFor(failure);
-  if (failure) ctx.log(`${status}: ${failure.stack || failure.message}`);
+  const status = pathStatusFor(threw, failure);
+  const failureKind = failureKindFor(threw, failure, (error) => error instanceof CheckFailed);
+  if (threw) ctx.log(`${status}${failureKind ? ` (${failureKind})` : ""}: ${describeThrown(failure)}`);
   const elapsed = Date.now() - started;
   ctx.log(`${status} ${path.id} (${elapsed} ms)`);
   writeFileSync(join(outputDir, "transcripts", `${path.id}.log`), `${lines.join("\n")}\n`);
-  console.log(`${status} ${path.id}: ${path.action}`);
-  return { id: path.id, surface: path.surface, operation: path.operation, status, elapsed_ms: elapsed, action: path.action, expected: path.expected };
+  console.log(`${status}${failureKind === "TIMEOUT" || failureKind === "SIGNAL" ? ` (${failureKind})` : ""} ${path.id}: ${path.action}`);
+  return {
+    id: path.id, surface: path.surface, operation: path.operation, status,
+    ...(failureKind ? { failure_kind: failureKind } : {}),
+    elapsed_ms: elapsed, action: path.action, expected: path.expected,
+  };
 }
 
 async function main() {
-  const args = process.argv.slice(2);
-  let requestedOut = process.env.QA_OUT_DIR || null;
-  for (let index = 0; index < args.length; index++) {
-    if (args[index] === "--out" && args[index + 1]) requestedOut = args[++index];
-    else if (args[index] === "--help" || args[index] === "-h") {
-      console.log("usage: qa/run.sh [--out <new-run-directory>]\nRuns the versioned TasteCheck operator-path catalog with isolated HOME directories.");
-      return 0;
-    } else throw new Error(`unknown argument ${args[index]}`);
+  const { help, out: requestedOut } = parseRunnerArgs(process.argv.slice(2), process.env);
+  if (help) {
+    console.log("usage: qa/run.sh [--out <new-run-directory>]\nRuns the versioned TasteCheck operator-path catalog with isolated HOME directories.\nEnvironment: QA_OUT_DIR (default for --out), QA_NO_SANDBOX=1|0 (force the Chrome sandbox mode), TASTECHECK_CHROME / CHROME_PATH.");
+    return 0;
   }
 
   const catalog = loadCatalog();
@@ -597,11 +598,38 @@ async function main() {
   const outputDir = resolve(requestedOut || join(tmpdir(), `tastecheck-qa-${runId}`));
   if (existsSync(outputDir) && readdirSync(outputDir).length) throw new Error(`output directory is not empty: ${outputDir}`);
   mkdirSync(join(outputDir, "transcripts"), { recursive: true });
+  const sandboxFacts = process.platform === "linux" ? readSandboxHostFacts() : {};
+  const sandbox = selectSandboxMode({
+    platform: process.platform, uid: process.getuid ? process.getuid() : null, env: process.env, facts: sandboxFacts,
+  });
   const chrome = await findChrome();
   const runState = createRunState(ROOT);
-  const runtime = { chrome, browser: null, staticServer: null, runState, log: (message) => console.log(message) };
+  const runtime = { chrome, sandbox, browser: null, staticServer: null, runState, log: (message) => console.log(message) };
+
+  /* Ctrl-C / SIGTERM: kill running child groups, close the browser and server, remove the
+     runner-owned HOME/XDG/TMPDIR workspace, then exit 128+signal. */
+  let interrupted = false;
+  const onSignal = (signal, number) => {
+    if (interrupted) return;
+    interrupted = true;
+    console.error(`QA runner: received ${signal}; stopping children and removing temporary state`);
+    killAllChildren("SIGKILL");
+    const closeBrowser = runtime.browser ? runtime.browser.close().catch(() => {}) : Promise.resolve();
+    const deadline = new Promise((done) => setTimeout(done, 3_000).unref());
+    Promise.race([closeBrowser, deadline]).finally(() => {
+      try { runtime.staticServer?.server.close(); } catch { /* best effort */ }
+      runState.cleanup();
+      process.exit(128 + number);
+    });
+  };
+  const sigint = () => onSignal("SIGINT", 2);
+  const sigterm = () => onSignal("SIGTERM", 15);
+  process.on("SIGINT", sigint);
+  process.on("SIGTERM", sigterm);
+
   console.log(`TasteCheck QA: ${catalog.paths.length} catalog paths`);
   console.log(`Browser: ${chrome ? chrome.version : "unavailable (browser paths will be BLOCKED)"}`);
+  console.log(`Chrome sandbox: ${sandbox.mode} (${sandbox.reason})`);
   const results = [];
   try {
     for (const path of catalog.paths) results.push(await runPath(path, runtime, outputDir));
@@ -609,26 +637,36 @@ async function main() {
     if (runtime.browser) await runtime.browser.close().catch(() => {});
     if (runtime.staticServer) await new Promise((resolveClose) => runtime.staticServer.server.close(resolveClose));
     runState.cleanup();
+    process.off("SIGINT", sigint);
+    process.off("SIGTERM", sigterm);
   }
 
   const summary = {
-    schema_version: 2,
+    schema_version: 3,
     repository: catalog.repository,
     ...runnerProvenance(ROOT, catalog.tested_merge_sha),
+    ...binaryProvenance(ROOT, PACKAGE_BIN),
     run_id: runId,
     node: process.version,
     browser: chrome?.version || null,
+    browser_sandbox: { mode: sandbox.mode, reason: sandbox.reason, host_facts: sandboxFacts },
     total: results.length,
     ...countStatuses(results),
+    timed_out: results.filter((result) => result.failure_kind === "TIMEOUT").length,
     results,
   };
   writeFileSync(join(outputDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
-  console.log(`QA result: ${summary.passed}/${summary.total} PASS, ${summary.failed} FAIL, ${summary.blocked} BLOCKED`);
+  console.log(`QA result: ${summary.passed}/${summary.total} PASS, ${summary.failed} FAIL (${summary.timed_out} TIMEOUT), ${summary.blocked} BLOCKED`);
   console.log(`Transcripts and summary retained in: ${outputDir}`);
   return exitCodeFor(summary);
 }
 
 main().then((code) => { process.exitCode = code; }).catch((error) => {
-  console.error(`QA runner error: ${error.stack || error.message}`);
+  if (error instanceof UsageError) {
+    console.error(`qa/run.sh: ${error.message}`);
+    process.exitCode = 2;
+    return;
+  }
+  console.error(`QA runner error: ${error?.stack || error?.message || String(error)}`);
   process.exitCode = 1;
 });

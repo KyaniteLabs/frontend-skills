@@ -7,22 +7,34 @@
   <meta name="theme-color" content="#171815">
   <meta name="description" content="Your AI-built UI stops looking AI-built. TasteCheck runs a design interview before your agent writes code, adds 20 craft skills, and ends with a SHIP or HOLD gate that checks the rendered page.">
   <title>TasteCheck — Your AI-built UI stops looking AI-built</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('tastecheck-theme');
+        if (saved === 'dark' || saved === 'light' || saved === 'contrast') {
+          document.documentElement.dataset.theme = saved;
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      } catch (_) {}
+    }());
+  </script>
   <link rel="preload" href="site/fonts/redaction-0-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="site/fonts/archivo-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site/tokens.css">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23e5ef73'/%3E%3Cpath d='M7 17l6 6L25 9' fill='none' stroke='%23171815' stroke-width='4'/%3E%3C/svg%3E">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
       "name": "tastecheck",
-      "softwareVersion": "1.7.1",
+      "softwareVersion": "2.0.0",
       "applicationCategory": "DeveloperApplication"
     }
   </script>
   <style>
-    /* Evidence edition. DESIGN-NOTES.md owns the inferred system and measurements.
-       Bounded sRGB primitives; measured OKLCH equivalents are in the notes.
-       Fonts are the bundled site/fonts files (see FONTS-LICENSES.md); no external font dependency. */
+    /* Unified design system: see site/DESIGN-SYSTEM.md and site/tokens.css.
+       Fonts are self-hosted in site/fonts/ (see FONTS-LICENSES.md); zero external CDN calls. */
     @font-face { font-family: "Redaction"; src: url("site/fonts/redaction-0-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
     @font-face { font-family: "Redaction"; src: url("site/fonts/redaction-0-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
     @font-face { font-family: "Archivo"; src: url("site/fonts/archivo-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
@@ -30,42 +42,30 @@
     /* Metric-matched fallbacks keep the swap from shifting layout. */
     @font-face { font-family: "Redaction Fallback"; src: local("Georgia"), local("Times New Roman"); size-adjust: 96%; ascent-override: 92%; descent-override: 28%; line-gap-override: 0%; }
     @font-face { font-family: "Archivo Fallback"; src: local("Arial"), local("Helvetica Neue"), local("Liberation Sans"); size-adjust: 104%; ascent-override: 88%; descent-override: 22%; line-gap-override: 0%; }
+    /* Critical fallback tokens synced 1:1 with site/tokens.css for offline/standalone rendering */
     :root {
       color-scheme: dark;
       --neutral-950: oklch(20.675% .00601 121.96); --neutral-900: oklch(25.605% .01135 122.21);
-      --neutral-700: oklch(44.817% .02161 124.42); --neutral-500: oklch(66.414% .03401 121.09);
-      --neutral-300: oklch(78.963% .02415 120.30); --neutral-100: oklch(95.240% .01325 106.65);
-      --citron-300: oklch(91.992% .14819 113.11); --citron-200: oklch(95.771% .11726 113.08); --citron-400: oklch(84.117% .14831 113.40);
-      --color-bg: var(--neutral-950);
-      --color-surface-1: var(--neutral-900);
-      --color-text: var(--neutral-100);
-      --color-text-muted: var(--neutral-300);
-      --color-border: var(--neutral-700);
-      --color-control-border: var(--neutral-500);
-      --color-primary: var(--citron-300);
-      --color-primary-hover: var(--citron-200);
-      --color-primary-active: var(--citron-400);
-      --color-primary-ink: var(--neutral-950);
+      --neutral-850: oklch(17.500% .00600 122.00); --neutral-700: oklch(44.817% .02161 124.42);
+      --neutral-500: oklch(66.414% .03401 121.09); --neutral-300: oklch(78.963% .02415 120.30);
+      --neutral-100: oklch(95.240% .01325 106.65);
+      --citron-200: oklch(95.771% .11726 113.08); --citron-300: oklch(91.992% .14819 113.11); --citron-400: oklch(84.117% .14831 113.40);
+      --color-bg: var(--neutral-950); --color-surface-1: var(--neutral-900); --color-surface-recessed: var(--neutral-850);
+      --color-text: var(--neutral-100); --color-text-muted: var(--neutral-300);
+      --color-border-subtle: var(--neutral-700); --color-border-control: var(--neutral-500);
+      --color-border: var(--color-border-subtle); --color-control-border: var(--color-border-control);
+      --color-primary: var(--citron-300); --color-primary-hover: var(--citron-200);
+      --color-primary-active: var(--citron-400); --color-primary-ink: var(--neutral-950);
       --color-focus: var(--citron-300);
       --button-bg: var(--color-primary); --button-ink: var(--color-primary-ink);
-      --button-hover-bg: oklch(95.771% .11726 113.08);
-      --button-active-bg: oklch(84.117% .14831 113.40);
-      --focus-ring: oklch(91.992% .14819 113.11);
-      --selection-bg: oklch(91.992% .14819 113.11);
-      --selection-ink: oklch(20.675% .00601 121.96);
-      --mark-bg: oklch(91.992% .14819 113.11);
-      --mark-ink: oklch(20.675% .00601 121.96);
-      --trail-bg: oklch(91.992% .14819 113.11);
-      --trail-ink: oklch(20.675% .00601 121.96);
-      --status-ink: oklch(91.992% .14819 113.11);
-      --code-border: oklch(66.414% .03401 121.09);
-      --chart-line: oklch(91.992% .14819 113.11);
-      --chart-axis: oklch(44.817% .02161 124.42);
-      --input-bg: oklch(25.605% .01135 122.21);
-      --input-ink: oklch(95.240% .01325 106.65);
-      --input-border: oklch(66.414% .03401 121.09);
-      --error-ink: oklch(95.240% .01325 106.65);
-      --success-ink: oklch(91.992% .14819 113.11);
+      --button-hover-bg: var(--color-primary-hover); --button-active-bg: var(--color-primary-active);
+      --focus-ring: var(--color-focus); --selection-bg: var(--citron-300); --selection-ink: var(--neutral-950);
+      --mark-bg: var(--citron-300); --mark-ink: var(--neutral-950);
+      --trail-bg: var(--citron-300); --trail-ink: var(--neutral-950);
+      --status-ink: var(--citron-300); --code-border: var(--color-border-control);
+      --chart-line: var(--citron-300); --chart-axis: var(--color-border-subtle);
+      --input-bg: var(--neutral-900); --input-ink: var(--neutral-100); --input-border: var(--color-border-control);
+      --error-ink: oklch(84% .14 25); --success-ink: var(--citron-300);
       --font-body: "Archivo", "Archivo Fallback", Arial, sans-serif;
       --font-display: "Redaction", "Redaction Fallback", Georgia, serif;
       --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
@@ -76,48 +76,56 @@
       --step-4: clamp(2.5rem, 1.6rem + 3.5vw, 4.5rem);
       --step-5: clamp(3.125rem, 1.5rem + 5.6vw, 6rem);
       --measure: 60ch;
-      --space-1: .25rem; --space-2: .5rem; --space-3: .75rem;
+      --space-0-5: .125rem; --space-1: .25rem; --space-2: .5rem; --space-3: .75rem;
       --space-4: 1rem; --space-5: 1.5rem; --space-6: 2rem;
       --space-7: 3rem; --space-8: 4rem; --space-9: 6rem;
       --space-section: clamp(3rem, 2rem + 4vw, 6rem);
-      --space-gutter: clamp(1.5rem, 4vw, 4rem);
+      --space-gutter: clamp(1.25rem, .75rem + 2.5vw, 4rem);
     }
-    html[data-theme="dark"] {
-      color-scheme: dark;
-    }
+    html[data-theme="dark"] { color-scheme: dark; }
     html[data-theme="light"] {
       color-scheme: light;
-      --color-bg: oklch(95.240% .01325 106.65);
-      --color-surface-1: oklch(91.992% .14819 113.11);
+      --color-bg: oklch(96.500% .01000 106.65);
+      --color-surface-1: oklch(92.500% .01200 106.65);
+      --color-surface-recessed: oklch(89.000% .01200 106.65);
       --color-text: oklch(20.675% .00601 121.96);
-      --color-text-muted: oklch(44.817% .02161 124.42);
-      --color-border: oklch(66.414% .03401 121.09);
-      --color-control-border: oklch(44.817% .02161 124.42);
+      --color-text-muted: oklch(40.000% .01600 124.00);
+      --color-border-subtle: oklch(78.000% .01400 118.00);
+      --color-border-control: oklch(44.817% .02161 124.42);
+      --color-border: var(--color-border-subtle);
+      --color-control-border: var(--color-border-control);
       --color-primary: oklch(20.675% .00601 121.96);
-      --color-primary-hover: oklch(44.817% .02161 124.42);
+      --color-primary-hover: oklch(34.000% .01600 124.00);
       --color-primary-active: oklch(25.605% .01135 122.21);
-      --color-primary-ink: oklch(95.240% .01325 106.65);
-      --button-bg: oklch(20.675% .00601 121.96);
-      --button-ink: oklch(95.240% .01325 106.65);
-      --button-hover-bg: oklch(44.817% .02161 124.42);
-      --button-active-bg: oklch(25.605% .01135 122.21);
+      --color-primary-ink: oklch(96.500% .01000 106.65);
+      --button-bg: var(--color-primary);
+      --button-ink: var(--color-primary-ink);
+      --button-hover-bg: var(--color-primary-hover);
+      --button-active-bg: var(--color-primary-active);
       --focus-ring: oklch(20.675% .00601 121.96);
       --status-ink: oklch(20.675% .00601 121.96);
       --trail-bg: oklch(91.992% .14819 113.11);
       --trail-ink: oklch(20.675% .00601 121.96);
       --input-bg: oklch(100% 0 0);
       --input-ink: oklch(20.675% .00601 121.96);
-      --input-border: oklch(44.817% .02161 124.42);
+      --input-border: var(--color-border-control);
+      --error-ink: oklch(46% .16 25);
+      --success-ink: oklch(38% .10 140);
       --chart-line: oklch(20.675% .00601 121.96);
-      --chart-axis: oklch(66.414% .03401 121.09);
+      --chart-axis: oklch(52.000% .01800 121.00);
     }
     html[data-theme="contrast"] {
       color-scheme: dark;
+      --color-bg: oklch(12% 0 0);
+      --color-surface-1: oklch(18% 0 0);
+      --color-text: oklch(99% 0 0);
       --color-text-muted: oklch(95.240% .01325 106.65);
-      --color-border: oklch(66.414% .03401 121.09);
-      --color-control-border: oklch(95.240% .01325 106.65);
+      --color-border-subtle: oklch(66.414% .03401 121.09);
+      --color-border-control: oklch(95.240% .01325 121.09);
+      --color-border: var(--color-border-subtle);
+      --color-control-border: var(--color-border-control);
       --input-border: oklch(95.240% .01325 106.65);
-      --chart-axis: oklch(66.414% .03401 121.09);
+      --chart-axis: oklch(72% .02 121);
     }
     *, *::before, *::after { box-sizing: border-box; }
     html { scroll-behavior: auto; }
@@ -128,7 +136,7 @@
     h2 { font-size: var(--step-4); line-height: 1.08; letter-spacing: -.015em; }
     h3 { font-size: var(--step-2); line-height: 1.2; letter-spacing: 0; }
     p { max-inline-size: var(--measure); text-wrap: pretty; }
-    a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .22em; display: inline-block; min-block-size: 1.5rem; padding-block: .125rem; }
+    a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .22em; }
     a:visited { color: var(--color-text-muted); }
     :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 4px; }
     [tabindex="-1"]:focus { outline: 3px solid var(--color-focus); outline-offset: 4px; }
@@ -142,28 +150,19 @@
     .eyebrow::before { content: ""; display: block; inline-size: .5rem; block-size: .5rem; background: currentColor; }
     .skip { position: absolute; inset-block-start: var(--space-4); inset-inline-start: var(--space-4); z-index: 10; padding: var(--space-3) var(--space-4); transform: translateY(-200%); color: var(--color-primary-ink); background: var(--color-primary); }
     .skip:focus { transform: none; outline-color: var(--color-text); }
-    .masthead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); flex-wrap: wrap; padding-block: var(--space-5); border-block-end: 1px solid var(--color-border); }
-    .wordmark { display: inline-flex; align-items: center; gap: var(--space-3); font-size: 1.375rem; font-weight: 700; letter-spacing: -.04em; text-decoration: none; min-block-size: 2.75rem; }
+    .masthead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); flex-wrap: wrap; padding-block: var(--space-3); border-block-end: 1px solid var(--color-border); }
+    .wordmark { order: 1; display: inline-flex; align-items: center; gap: var(--space-3); font-size: 1.375rem; font-weight: 700; letter-spacing: -.04em; text-decoration: none; min-block-size: 2.5rem; }
     .mark { display: grid; place-items: center; inline-size: 1.75rem; block-size: 1.75rem; color: var(--color-primary-ink); background: var(--color-primary); font-size: 1.25rem; line-height: 1; }
-    .menu { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-5); font-size: var(--step--1); }
-    .header-tools { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-5); }
-    .theme-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); color: var(--color-text-muted); font: var(--step--1)/1.5 var(--font-mono); }
-    .theme-controls span { margin-inline-end: var(--space-1); }
-    .theme-controls button { border: 1px solid var(--color-control-border); background: transparent; color: var(--color-text); font: inherit; cursor: pointer; }
-    .theme-controls button[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-ink); }
-    .menu a, .footer a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }
-    .menu a { text-decoration: none; }
-    .menu a:last-child { color: var(--color-primary); gap: var(--space-2); }
-    .theme-controls { gap: 0; }
-    .theme-controls > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .theme-controls button + button { margin-inline-start: -1px; }
-    .theme-controls button { min-block-size: 2.25rem; padding: var(--space-1) var(--space-2); font-size: .8125rem; }
     .header-tools { display: contents; }
-    .masthead { gap: var(--space-2) var(--space-4); padding-block: var(--space-3); }
-    .wordmark { order: 1; min-block-size: 2.5rem; }
-    .theme-controls { order: 2; }
-    .menu { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; gap: var(--space-5); scrollbar-width: none; }
-    .menu a { white-space: nowrap; min-block-size: 2.5rem; }
+    .menu { order: 3; flex: 1 0 100%; display: flex; align-items: center; flex-wrap: nowrap; overflow-x: auto; gap: var(--space-5); font-size: var(--step--1); scrollbar-width: none; }
+    .menu a, .footer a { display: inline-flex; align-items: center; min-block-size: 2.5rem; }
+    .menu a { text-decoration: none; white-space: nowrap; }
+    .menu a:last-child { color: var(--color-primary); gap: var(--space-2); }
+    .theme-controls { order: 2; display: flex; align-items: center; flex-wrap: nowrap; gap: 0; color: var(--color-text-muted); font: var(--step--1)/1.5 var(--font-mono); }
+    .theme-controls > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .theme-controls button { min-block-size: 2.25rem; padding: var(--space-1) var(--space-2); border: 1px solid var(--color-control-border); background: transparent; color: var(--color-text); font: inherit; font-size: .8125rem; cursor: pointer; }
+    .theme-controls button + button { margin-inline-start: -1px; }
+    .theme-controls button[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-ink); }
     .hero { padding-block: var(--space-5) var(--space-8); }
     .edition { display: flex; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; color: var(--color-text-muted); margin-block-end: var(--space-5); }
     .hero-layout { display: grid; gap: var(--space-7); align-items: end; }
@@ -174,24 +173,25 @@
     .hero-intro { margin-block-start: var(--space-6); max-inline-size: 46ch; font-size: var(--step-1); color: var(--color-text-muted); }
     .actions { display: flex; align-items: center; gap: var(--space-5); flex-wrap: wrap; margin-block-start: var(--space-6); }
     .hero-status { margin-block-start: var(--space-4); color: var(--status-ink); font: var(--step--1)/1.5 var(--font-mono); }
+    .hero-note { margin-block-start: var(--space-3); color: var(--color-text-muted); font-size: var(--step--1); }
     .button { display: inline-flex; align-items: center; justify-content: space-between; gap: var(--space-5); min-block-size: 3rem; padding: var(--space-3) var(--space-5); border: 1px solid var(--button-bg); color: var(--button-ink); background: var(--button-bg); font-weight: 700; text-decoration: none; }
     .button:visited { color: var(--button-ink); }
     .text-link { display: inline-flex; align-items: center; gap: var(--space-3); min-block-size: 2.75rem; }
-    .trail { min-inline-size: 0; background: var(--color-primary); color: var(--color-primary-ink); padding: var(--space-5); }
+    .trail { min-inline-size: 0; background: var(--trail-bg); color: var(--trail-ink); padding: var(--space-5); }
     .trail-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding-block-end: var(--space-4); border-block-end: 1px solid currentColor; }
     .trail h2 { margin-block: var(--space-5); font-size: var(--step-2); letter-spacing: -.03em; max-inline-size: 12ch; }
     .trail-list { list-style: none; padding: 0; }
     .trail-list li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: var(--space-3); padding-block: var(--space-4); border-block-start: 1px solid currentColor; }
-    .trail-list .number { padding-block-start: var(--space-1); font-size: var(--step--1); }
+    .trail-list .number { padding-block-start: var(--space-1); font-size: var(--step--1); font-variant-numeric: tabular-nums; }
     .trail-list strong { display: block; font-size: 1.125rem; line-height: 1.35; }
     .trail-list p { font-size: var(--step--1); margin-block-start: var(--space-2); }
     .trail figcaption { border-block-start: 1px solid currentColor; padding-block-start: var(--space-4); font-size: var(--step--1); }
     .status-strip { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4) var(--space-6); flex-wrap: wrap; padding-block: var(--space-5); border-block: 1px solid var(--color-border); }
     .status-strip p { font-size: var(--step--1); }
-    .status-label { color: var(--color-primary); }
-    .status-label .d { display: inline-block; inline-size: 8px; block-size: 8px; border-radius: 50%; background: #c47b44; vertical-align: middle; margin-inline-end: .4em; }
+    .status-label { color: var(--color-primary); display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+    .status-label .d { display: inline-block; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--color-primary); vertical-align: middle; margin-inline-end: .4em; }
     .status-label .pend { background: var(--color-text-muted); }
-    .status-label .aa { color: #e5484d; }
+    .status-badge { display: inline-block; margin-block-start: var(--space-2); color: var(--status-ink); font: var(--step--1)/1.5 var(--font-mono); }
     .shot { padding-block: var(--space-7) 0; }
     .shot img { display: block; inline-size: 100%; block-size: auto; border: 1px solid var(--color-border); }
     .shot figcaption { margin-block-start: var(--space-3); color: var(--color-text-muted); font-size: var(--step--1); }
@@ -222,20 +222,17 @@
     .how-it-works-explanation { margin-block-start: var(--space-5); }
     .how-it-works-notes { display: grid; gap: var(--space-5); }
     .how-it-works-notes h3 { font-size: var(--step-1); margin-block-end: var(--space-2); }
-    .how-it-works-table { border-collapse: collapse; inline-size: 100%; font-size: var(--step--1); font-variant-numeric: tabular-nums; }
-    .how-it-works-table caption { text-align: start; color: var(--color-text-muted); padding-block-end: var(--space-3); }
-    .how-it-works-table th, .how-it-works-table td { padding-block: var(--space-3); border-block-start: 1px solid var(--color-border); text-align: end; }
-    .how-it-works-table th:first-child { text-align: start; padding-inline-end: var(--space-3); }
-    .landing-chart { margin-block-start: var(--space-6); padding-block-start: var(--space-5); border-block-start: 1px solid var(--color-border); }
+    .landing-chart { margin-block-start: var(--space-4); padding-block-start: var(--space-5); border-block-start: 1px solid var(--color-border); }
     .landing-chart figcaption { margin-block-end: var(--space-3); color: var(--color-text-muted); font-size: var(--step--1); }
-    .landing-chart svg { display: block; inline-size: 100%; block-size: auto; overflow: visible; }
+    .landing-chart svg { display: block; inline-size: 100%; block-size: auto; overflow: visible; font-family: var(--font-mono); }
     .landing-chart .axis { stroke: var(--chart-axis); stroke-width: 1; }
-    .landing-chart .landing-trend { fill: none; stroke: var(--chart-line); stroke-width: 3; stroke-linecap: square; stroke-linejoin: bevel; }
+    .landing-chart .bar { fill: var(--chart-line); }
+    .landing-chart .bar-label { fill: var(--color-text); font-size: 10px; }
+    .landing-chart .bar-val { fill: var(--color-text-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
     .chart-table { border-collapse: collapse; inline-size: 100%; margin-block-start: var(--space-4); font-size: var(--step--1); font-variant-numeric: tabular-nums; }
-    .chart-table caption { text-align: start; color: var(--color-text-muted); }
+    .chart-table caption { text-align: start; color: var(--color-text-muted); padding-block-end: var(--space-2); }
     .chart-table td { padding-block: var(--space-2); border-block-start: 1px solid var(--color-border); }
     .chart-table td:last-child { text-align: end; color: var(--color-text-muted); }
-    .how-it-works-notes .command { display: inline-block; font-size: var(--step-1); color: var(--color-text); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-control-border); margin-block-end: var(--space-3); }
     .skill-index { display: grid; }
     .skill-group { display: grid; gap: var(--space-3) var(--space-6); padding-block: var(--space-5); border-block-start: 1px solid var(--color-border); }
     .skill-group h3 { font-size: var(--step-1); }
@@ -243,7 +240,7 @@
     .skill-group ul { display: flex; align-items: start; flex-wrap: wrap; gap: 0 var(--space-5); list-style: none; padding: 0; }
     .skill-group a { display: inline-flex; align-items: center; min-block-size: 2.75rem; font: var(--step--1)/1.5 var(--font-mono); overflow-wrap: anywhere; }
     .skill-group li { min-inline-size: 0; max-inline-size: 100%; }
-    .gallery-link { border-block-start: 1px solid var(--color-border); padding-block-start: var(--space-5); }
+    .gallery-link { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); border-block-start: 1px solid var(--color-border); padding-block-start: var(--space-5); }
     .contract-rail { display: grid; gap: var(--space-6); margin-block-start: var(--space-7); padding-block-start: var(--space-5); border-block-start: 1px solid var(--color-border); }
     .contract-lead { min-inline-size: 0; padding: var(--space-6); background: var(--color-surface-1); border-inline-start: 4px solid var(--color-primary); display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-5); }
     .contract-lead h3 { font-size: var(--step-3); line-height: 1.1; max-inline-size: 14ch; }
@@ -256,12 +253,14 @@
     .demo-button { min-block-size: 2.75rem; padding: var(--space-2) var(--space-4); border: 1px solid var(--color-control-border); background: transparent; color: var(--color-text); font: var(--step--1)/1.5 var(--font-mono); cursor: pointer; }
     .demo-button:hover, .demo-button:focus-visible { border-color: var(--color-primary); }
     .demo-button:disabled { cursor: not-allowed; opacity: .55; }
+    .demo-button[aria-busy="true"] { border-style: dashed; }
     .demo-status { margin-block-start: var(--space-3); color: var(--color-text-muted); font-size: var(--step--1); }
     .contract-form { display: grid; gap: var(--space-2); margin-block-start: var(--space-4); }
+    .contract-form-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
     .contract-form label { font: var(--step--1)/1.5 var(--font-mono); }
-    .contract-form input { min-block-size: 2.75rem; min-inline-size: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--input-border); background: var(--input-bg); color: var(--input-ink); font: inherit; }
+    .contract-form input { flex: 1 1 13rem; min-block-size: 2.75rem; min-inline-size: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--input-border); background: var(--input-bg); color: var(--input-ink); font: inherit; }
     .contract-form input:focus { border-color: var(--color-primary); }
-    .contract-form .valid { border-color: var(--color-primary); }
+    .contract-form .valid { border-color: var(--success-ink); }
     .contract-form .invalid { border-color: var(--error-ink); }
     .use { border-block-start: 1px solid var(--color-border); }
     .use-layout { display: grid; gap: var(--space-7); }
@@ -269,7 +268,7 @@
     .use-copy p { color: var(--color-text-muted); }
     .install { border: 1px solid var(--color-control-border); padding: var(--space-5); align-self: start; min-inline-size: 0; }
     .install h3 { font-size: var(--step-1); }
-    .install pre { padding-block: var(--space-5); white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--step--1); line-height: 1.8; }
+    .install pre { padding-block: var(--space-4); white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--step--1); line-height: 1.8; }
     .install p { font-size: var(--step--1); color: var(--color-text-muted); }
     .boundary { margin-block-start: var(--space-7); padding-block-start: var(--space-5); border-block-start: 1px solid var(--color-border); display: grid; gap: var(--space-4); }
     .boundary h3 { font-size: var(--step-1); }
@@ -290,7 +289,7 @@
     @media (min-width:44rem) {
       .header-tools { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-5); flex-wrap: nowrap; order: 1; }
       .masthead { padding-block: var(--space-5); flex-wrap: nowrap; }
-      .wordmark { order: 0; }
+      .wordmark { order: 0; min-block-size: 2.75rem; }
       .nb-wide { white-space: nowrap; }
       .menu { order: 0; flex: 0 1 auto; overflow: visible; }
       .menu a { min-block-size: 2.75rem; }
@@ -339,6 +338,8 @@
       <nav class="menu" aria-label="Primary">
         <a href="#how-it-works">How it works</a>
         <a href="#skills">What's inside</a>
+        <a href="samples/index.html">Gallery</a>
+        <a href="tasteroll.html">TasteRoll</a>
         <a href="#proof">The gate</a>
         <a href="#use">Install <span aria-hidden="true">↗</span></a>
       </nav>
@@ -365,7 +366,7 @@
             <a class="text-link" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a>
           </div>
           <p class="hero-status" role="status" aria-live="polite" data-test="hero-status">A point of view before the first component.</p>
-          <p>Free to install. If it saved you a rewrite, <a href="https://github.com/sponsors/KyaniteLabs">sponsor the work</a> or <a href="https://ko-fi.com/kyanitelabs">tip on Ko-fi</a>.</p>
+          <p class="hero-note">Free to install. If it saved you a rewrite, <a href="https://github.com/sponsors/KyaniteLabs">sponsor the work</a> or <a href="https://ko-fi.com/kyanitelabs">tip on Ko-fi</a>.</p>
         </div>
         <figure class="trail" aria-labelledby="trail-title" aria-describedby="trail-caption">
           <div class="trail-top"><span class="folio">The path to a designed interface</span><span class="folio" aria-hidden="true">TC / 01</span></div>
@@ -382,15 +383,15 @@
     </section>
     <div class="status-strip wrap" role="group" aria-label="Release facts and public status">
       <div class="release-facts">
-        <p><strong>v1.7.1 · 20 skills · 20 canonical commands · 8 gallery systems</strong></p>
-        <p class="muted">1 alias · 21 command files · Plain Markdown · MIT · install: git clone + ./install.sh · tastecheck-pass rewritten first-principles (verdict-first, fail-closed) · gates video since v1.5.0</p>
+        <p><strong>v2.0.0 · 20 skills · 20 canonical commands · 8 gallery systems</strong></p>
+        <p class="muted">1 alias · 21 command files · Plain Markdown · MIT · CLI: <code>npx @kyanitelabs/tastecheck</code> or <code>./install.sh</code> · fail-closed SHIP/HOLD gate</p>
       </div>
       <p class="status-label">
 <!-- release-status:v1:start -->
 <span><span class="d ok" aria-hidden="true"></span> release evidence: PASS</span>
 <span><span class="d pend" aria-hidden="true"></span> effectiveness: BLOCKED</span>
 <!-- release-status:v1:end -->
- </p>
+      </p>
     </div>
     <figure class="shot wrap">
       <img src="docs/hero/before-after.png" width="2640" height="1562" loading="lazy" decoding="async" alt="Two real renders of the same SaaS landing-page prompt. Before, with no skills: a purple gradient hero with a rocket emoji, a pill button and three emoji cards. After, built from TasteCheck's tokens: a serif headline, indexed numerals, hairline rules and an oxblood accent.">
@@ -400,16 +401,16 @@
       <div class="section-head">
         <p class="eyebrow">01 / The problem</p>
         <h2 id="problem-title">Your agent can build a page. Defaults choose the rest.</h2>
-        <p>A working screen can still feel like every other AI-built interface: familiar type, familiar spacing, familiar cards. TasteCheck gives the build a direction before code makes those choices for you.</p>
+        <p>A working screen can still feel like every other AI-built interface: familiar type, familiar spacing, flattened controls, and generic cards. TasteCheck gives the build a direction before code makes those choices for you.</p>
       </div>
       <div class="problem-summary">
-        <p><strong>The problem</strong><br>Generic defaults make a real product look unfinished.</p>
-        <div class="review-count"><strong>The fix</strong><span>Interview first. Set a design system. Build with craft skills that keep the choices visible.</span></div>
+        <p><strong>The problem</strong><br>Generic defaults make a real product look unfinished—or flatten rich tools into sparse boxes.</p>
+        <div class="review-count"><strong>The fix</strong><span>Interview first. Set a design system. Build with craft skills that keep every decision visible.</span></div>
       </div>
       <ol class="changes">
-        <li><h3>Interview before code.</h3><p>Answer pointed questions about the audience, product, and tone. The result is a direction your agent can use.</p></li>
+        <li><h3>Interview before code.</h3><p>Answer pointed questions about the audience, density, material depth, and tone. The result is a direction your agent can follow without guessing.</p></li>
         <li><h3>Name the design system.</h3><p>Choose typography, OKLCH color, spacing, themes, and states before the components multiply.</p></li>
-        <li><h3>Build with craft skills.</h3><p>Use the 20 skills while you shape the interface. Forms, charts, motion, responsive behavior, and copy get the attention they need.</p></li>
+        <li><h3>Build with craft skills.</h3><p>Use the 20 skills while you shape the interface. Forms, instrumentation, motion, responsive ergonomics, and copy get the detail they require.</p></li>
         <li><h3>Check the result.</h3><p>The evidence gate returns <strong>SHIP</strong> or <strong>HOLD</strong> from what was checked. Missing or conflicting observations keep the call at <strong>HOLD</strong>.</p></li>
       </ol>
       <div class="afterword">
@@ -426,18 +427,41 @@
           <p class="how-it-works-explanation">Start with the decisions that make an interface yours. Carry them into code. End with a clear call.</p>
         </div>
         <div class="how-it-works-notes">
-          <div><h3>Interview first.</h3><p>A short interview surfaces the audience, product promise, and visual direction before code.</p></div>
+          <div><h3>Interview first.</h3><p>A short interview surfaces the audience, density, material depth, and visual direction before code—or roll a seeded starting point with <a href="tasteroll.html">TasteRoll</a>.</p></div>
           <figure class="landing-chart" data-skill="data-viz" aria-labelledby="landing-chart-title" aria-describedby="landing-chart-desc">
-            <figcaption>Twenty skills, grouped by craft area.</figcaption>
-            <svg viewBox="0 0 300 84" role="img" aria-labelledby="landing-chart-title landing-chart-desc">
-              <title id="landing-chart-title">Twenty skills across seven craft areas</title>
-              <desc id="landing-chart-desc">The seven points map the 20 skills across direction, foundations, behavior, surface, accessibility, language, and gate.</desc>
-              <line class="axis" x1="6" y1="70" x2="294" y2="70"></line>
-              <polyline class="ln landing-trend" points="10,52 56,42 102,42 148,52 194,60 240,52 290,66"></polyline>
+            <figcaption>Twenty skills across the 8 canonical stages in <code>skills.json</code> (zero-baseline horizontal bar chart).</figcaption>
+            <svg viewBox="0 0 320 176" role="img" aria-labelledby="landing-chart-title landing-chart-desc">
+              <title id="landing-chart-title">Twenty skills across eight workflow stages</title>
+              <desc id="landing-chart-desc">Horizontal zero-baseline bar chart of the 20 skills matching skills.json: Direction 3, Foundations 4, Structure 1, Behavior 3, Surface 3, Verification 3, Audit 2, Gate 1.</desc>
+              <line class="axis" x1="94" y1="6" x2="94" y2="170"></line>
+              <text class="bar-label" x="88" y="18" text-anchor="end">Direction</text>
+              <rect class="bar" x="94" y="8" width="135" height="12"></rect>
+              <text class="bar-val" x="235" y="18">3</text>
+              <text class="bar-label" x="88" y="39" text-anchor="end">Foundations</text>
+              <rect class="bar" x="94" y="29" width="180" height="12"></rect>
+              <text class="bar-val" x="280" y="39">4</text>
+              <text class="bar-label" x="88" y="60" text-anchor="end">Structure</text>
+              <rect class="bar" x="94" y="50" width="45" height="12"></rect>
+              <text class="bar-val" x="145" y="60">1</text>
+              <text class="bar-label" x="88" y="81" text-anchor="end">Behavior</text>
+              <rect class="bar" x="94" y="71" width="135" height="12"></rect>
+              <text class="bar-val" x="235" y="81">3</text>
+              <text class="bar-label" x="88" y="102" text-anchor="end">Surface</text>
+              <rect class="bar" x="94" y="92" width="135" height="12"></rect>
+              <text class="bar-val" x="235" y="102">3</text>
+              <text class="bar-label" x="88" y="123" text-anchor="end">Verification</text>
+              <rect class="bar" x="94" y="113" width="135" height="12"></rect>
+              <text class="bar-val" x="235" y="123">3</text>
+              <text class="bar-label" x="88" y="144" text-anchor="end">Audit</text>
+              <rect class="bar" x="94" y="134" width="90" height="12"></rect>
+              <text class="bar-val" x="190" y="144">2</text>
+              <text class="bar-label" x="88" y="165" text-anchor="end">Gate</text>
+              <rect class="bar" x="94" y="155" width="45" height="12"></rect>
+              <text class="bar-val" x="145" y="165">1</text>
             </svg>
-            <table id="landing-chart-table" class="chart-table"><caption>Skills by craft area</caption><tbody><tr><td>Direction</td><td>3 skills</td></tr><tr><td>Foundations</td><td>4 skills</td></tr><tr><td>Behavior</td><td>4 skills</td></tr><tr><td>Surface</td><td>3 skills</td></tr><tr><td>Accessibility</td><td>2 skills</td></tr><tr><td>Language</td><td>3 skills</td></tr><tr><td>Gate</td><td>1 skill</td></tr></tbody></table>
+            <table id="landing-chart-table" class="chart-table"><caption>Skills by stage (synced with skills.json)</caption><tbody><tr><td>Direction</td><td>3 skills</td></tr><tr><td>Foundations</td><td>4 skills</td></tr><tr><td>Structure</td><td>1 skill</td></tr><tr><td>Behavior</td><td>3 skills</td></tr><tr><td>Surface</td><td>3 skills</td></tr><tr><td>Verification</td><td>3 skills</td></tr><tr><td>Audit</td><td>2 skills</td></tr><tr><td>Gate</td><td>1 skill</td></tr></tbody></table>
           </figure>
-          <div><h3>Build with craft.</h3><p>Typography, OKLCH color, spacing, states, forms, charts, motion, and more stay in view as the interface takes shape.</p></div>
+          <div><h3>Build with craft.</h3><p>Typography, OKLCH color, spacing, states, forms, charts, motion, and micro-craft stay in view as the interface takes shape.</p></div>
           <div><h3>Check before ship.</h3><p>The gate returns <strong>SHIP</strong> or <strong>HOLD</strong> from recorded observations. It tells you what was checked and what still needs attention.</p></div>
           <a class="text-link" href="#use">Install the kit <span aria-hidden="true">↓</span></a>
         </div>
@@ -447,44 +471,52 @@
       <div class="section-head">
         <p class="eyebrow">03 / What's inside</p>
         <h2 id="skills-title">20 skills for the choices AI tends to flatten.</h2>
-        <p>Use the group that matches the next decision in your build. Together, these skills cover the parts that make an interface feel like a product.</p>
+        <p>Grouped by the exact 8 stages in <code>skills.json</code>. Pull in the stage that matches the next decision in your build, or run the full chain through the ship gate.</p>
       </div>
       <div class="skill-index">
-        <div class="skill-group"><div><h3>Choose the direction</h3><p>Interview, improve, or try a seeded direction before the first component.</p></div><ul>
+        <div class="skill-group"><div><h3>Direction</h3><p>Interview, audit an existing site, or roll a seeded starting point before writing components.</p></div><ul>
           <li data-skill="design-system-interview"><a href="skills/design-system-interview/SKILL.md">design-system-interview</a></li>
-          <li data-skill="improve-existing-website"><a href="skills/improve-existing-website/SKILL.md">improve-existing-website</a></li>
           <li data-skill="tasteroll"><a href="skills/tasteroll/SKILL.md">tasteroll</a></li>
+          <li data-skill="improve-existing-website"><a href="skills/improve-existing-website/SKILL.md">improve-existing-website</a></li>
         </ul></div>
-        <div class="skill-group"><div><h3>Set the foundations</h3><p>Type, color, spacing, and themes give the interface a consistent visual language.</p></div><ul>
+        <div class="skill-group"><div><h3>Foundations</h3><p>OKLCH color ramps, fluid typography, spacing math, and multi-mode themes.</p></div><ul>
           <li data-skill="color-system"><a href="skills/color-system/SKILL.md">color-system</a></li>
           <li data-skill="web-typography"><a href="skills/web-typography/SKILL.md">web-typography</a></li>
           <li data-skill="spacing-system"><a href="skills/spacing-system/SKILL.md">spacing-system</a></li>
           <li data-skill="theming"><a href="skills/theming/SKILL.md">theming</a></li>
         </ul></div>
-        <div class="skill-group"><div><h3>Design the behavior</h3><p>Responsive layouts, component states, forms, and empty states keep the product useful.</p></div><ul>
+        <div class="skill-group"><div><h3>Structure</h3><p>Container-first responsive layouts, safe areas, and mobile modal ergonomics.</p></div><ul>
           <li data-skill="responsive-layout"><a href="skills/responsive-layout/SKILL.md">responsive-layout</a></li>
+        </ul></div>
+        <div class="skill-group"><div><h3>Behavior</h3><p>Interactive state matrices, form validation, and honest empty/error recovery.</p></div><ul>
           <li data-skill="component-states"><a href="skills/component-states/SKILL.md">component-states</a></li>
           <li data-skill="form-ux"><a href="skills/form-ux/SKILL.md">form-ux</a></li>
           <li data-skill="empty-states"><a href="skills/empty-states/SKILL.md">empty-states</a></li>
         </ul></div>
-        <div class="skill-group"><div><h3>Shape the surface</h3><p>Motion, data, and art direction make the system feel specific to the product.</p></div><ul>
+        <div class="skill-group"><div><h3>Surface</h3><p>GPU-only motion, honest charts &amp; instrumentation, and imagery/icon craft.</p></div><ul>
           <li data-skill="micro-motion"><a href="skills/micro-motion/SKILL.md">micro-motion</a></li>
           <li data-skill="data-viz"><a href="skills/data-viz/SKILL.md">data-viz</a></li>
           <li data-skill="art-direction"><a href="skills/art-direction/SKILL.md">art-direction</a></li>
         </ul></div>
-        <div class="skill-group"><div><h3>Check the experience</h3><p>Accessibility, cognitive load, language readiness, and plain copy keep the interface clear.</p></div><ul>
+        <div class="skill-group"><div><h3>Verification</h3><p>WCAG 2.2 AA accessibility, cognitive ergonomics, and multilingual resilience.</p></div><ul>
           <li data-skill="a11y-pass"><a href="skills/a11y-pass/SKILL.md">a11y-pass</a></li>
           <li data-skill="cognitive-a11y"><a href="skills/cognitive-a11y/SKILL.md">cognitive-a11y</a></li>
           <li data-skill="i18n-ready"><a href="skills/i18n-ready/SKILL.md">i18n-ready</a></li>
+        </ul></div>
+        <div class="skill-group"><div><h3>Audit</h3><p>Catch both 2024 marketing slop and 2026 over-simplification or copy leaks.</p></div><ul>
           <li data-skill="deslop-ui"><a href="skills/deslop-ui/SKILL.md">deslop-ui</a></li>
           <li data-skill="humanize-copy"><a href="skills/humanize-copy/SKILL.md">humanize-copy</a></li>
         </ul></div>
-        <div class="skill-group"><div><h3>Make the call</h3><p>The gate turns what was checked into a <strong>SHIP</strong> or <strong>HOLD</strong> decision.</p></div><ul>
+        <div class="skill-group"><div><h3>Gate</h3><p>Turn rendered-page measurements into an accountable <strong>SHIP</strong> or <strong>HOLD</strong> verdict.</p></div><ul>
           <li data-skill="tastecheck-pass"><a href="skills/tastecheck-pass/SKILL.md">tastecheck-pass</a></li>
         </ul></div>
       </div>
-      <div class="gallery-link"><a class="text-link" href="samples/index.html">See the 8 gallery systems <span aria-hidden="true">↗</span></a></div>
-      <div class="contract-rail" role="group" aria-label="Landing contract demonstrations">
+      <div class="gallery-link">
+        <a class="text-link" href="samples/index.html">See the 8 gallery systems <span aria-hidden="true">↗</span></a>
+        <a class="text-link" href="tasteroll.html">Roll a direction with TasteRoll <span aria-hidden="true">↗</span></a>
+        <a class="text-link" href="demos/index.html">Explore live demos <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="contract-rail" role="group" aria-label="Interactive component demonstrations">
         <div class="contract-lead">
           <p class="eyebrow">States</p>
           <h3>Every state gets a place.</h3>
@@ -500,8 +532,11 @@
           <h3>A good form tells you what to fix.</h3>
           <form class="contract-form" data-test="landing-form" novalidate>
             <label for="landing-email">Email</label>
-            <input id="landing-email" type="email" placeholder="name@example.com" autocomplete="email" data-test="email-input" aria-describedby="email-status">
-            <p class="demo-status" id="email-status" role="status" aria-live="polite" data-test="email-status">We’ll check the address when you leave the field.</p>
+            <div class="contract-form-row">
+              <input id="landing-email" type="email" placeholder="name@example.com" autocomplete="email" data-test="email-input" aria-describedby="email-status">
+              <button class="demo-button" type="submit">Check address</button>
+            </div>
+            <p class="demo-status" id="email-status" role="status" aria-live="polite" data-test="email-status">We’ll check the address when you leave the field or submit.</p>
           </form>
         </div>
         <div class="contract-row">
@@ -517,16 +552,16 @@
         </div>
       </div>
     </section>
-    <section id="proof">
+    <section id="proof" aria-labelledby="proof-title">
       <div class="wrap">
         <div class="section-head">
           <p class="eyebrow">04 / The gate</p>
-          <h2 id="proof-title">This landing page is the integration surface.</h2>
-          <p>GitHub Pages homepage represents every skill concern directly. The page carries the design direction, the craft skills, and the live contract surfaces in one readable route.</p>
+          <h2 id="proof-title">Every skill is tested live on the rendered page.</h2>
+          <p>A checklist in a README proves nothing if the browser renders broken contrast, clipped layouts, or dead form validation. TasteCheck verifies real rendered pages and emits <strong>SHIP</strong> or <strong>HOLD</strong>.</p>
         </div>
         <div class="proof-copy">
-          <p>The landing page is the canonical proof journey: named controls expose theme, state, form, recovery, chart, and accessibility behavior without sending the reader to a side demo. The score and gate remain accountable judgment + evidence, not an objective guarantee.</p>
-          <a class="text-link" href="docs/VERIFICATION.md">See the gate's boundary <span aria-hidden="true">↗</span></a>
+          <p>Right on this page, you can inspect the three theme modes, cycle button loading and disabled states, submit an invalid or valid email address, trigger empty and recovery states, and tab through every interactive control. When you run <code>npx @kyanitelabs/tastecheck check &lt;url&gt;</code>, the same fail-closed probes verify your own build.</p>
+          <a class="text-link" href="docs/VERIFICATION.md">Read how the SHIP / HOLD gate works <span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </section>
@@ -536,44 +571,64 @@
           <div class="use-copy">
             <p class="eyebrow">05 / Install</p>
             <h2 id="use-title">Give your coding agent a design system to follow.</h2>
-            <p>TasteCheck is plain Markdown with no runtime or SDK. Point your agent at the relevant <code>SKILL.md</code>, or install the kit into its skill directories.</p>
+            <p>TasteCheck is plain Markdown with a zero-dependency Node CLI. Run the CLI via <code>npx</code> to check any local page or install the skills into your coding agent directories.</p>
             <div class="actions"><a class="button" href="README.md#quickstart">Open the quickstart <span aria-hidden="true">↗</span></a></div>
           </div>
           <div class="install">
-            <h3>Install the kit</h3>
-            <pre role="group" aria-label="Installation commands"><code>git clone https://github.com/KyaniteLabs/tastecheck
+            <h3>Install or run the gate</h3>
+            <pre role="group" aria-label="Installation and CLI commands"><code># Check a local build immediately
+npx @kyanitelabs/tastecheck check http://localhost:3000
+
+# Or clone and install all 20 skills + slash commands
+git clone https://github.com/KyaniteLabs/tastecheck
 ./tastecheck/install.sh</code></pre>
-            <p>The installer places the skills where your coding agent can read them.</p>
+            <p>The installer links the 20 skills where Claude Code, Codex, Cursor, and other agents read them.</p>
             <a class="text-link" href="https://github.com/KyaniteLabs/tastecheck">Open TasteCheck on GitHub <span aria-hidden="true">↗</span></a>
           </div>
         </div>
         <aside class="boundary" aria-labelledby="boundary-title">
-          <div><h3 id="boundary-title">The honest boundary.</h3><p class="status-label">Release: UNVERIFIED<br>Effectiveness: BLOCKED</p><!-- release-status-gate:v1:start --><span class="aa">Gate: PASS ✓</span><!-- release-status-gate:v1:end --></div>
-          <div><p>Effectiveness is not proven independently yet. The gate reports what it checked and what it could not check; it does not promise a result beyond the captured work.</p><a class="text-link" href="docs/VERIFICATION.md">See what the gate checks <span aria-hidden="true">↗</span></a></div>
+          <div>
+            <h3 id="boundary-title">The honest boundary.</h3>
+            <p class="status-label"><span>Release evidence: PASS</span><span>Effectiveness: BLOCKED</span></p>
+            <!-- release-status-gate:v1:start --><span class="status-badge">Gate: PASS ✓</span><!-- release-status-gate:v1:end -->
+          </div>
+          <div><p>Effectiveness benchmarks are still in progress and reported honestly as blocked. The gate reports exactly what it measured on the rendered artifact and refuses to claim anything unchecked.</p><a class="text-link" href="docs/VERIFICATION.md">See what the gate checks <span aria-hidden="true">↗</span></a></div>
         </aside>
       </div>
     </section>
   </main>
   <footer class="footer wrap">
     <p>TasteCheck <span aria-hidden="true">/</span> Interfaces built with AI</p>
-    <div class="footer-links"><a href="https://github.com/KyaniteLabs/tastecheck">GitHub</a><a href="LICENSE">MIT license</a><a href="#main">Back to top <span aria-hidden="true">↑</span></a></div>
+    <div class="footer-links">
+      <a href="samples/index.html">Gallery</a>
+      <a href="tasteroll.html">TasteRoll</a>
+      <a href="demos/index.html">Demos</a>
+      <a href="https://github.com/KyaniteLabs/tastecheck">GitHub</a>
+      <a href="LICENSE">MIT license</a>
+      <a href="#main">Back to top <span aria-hidden="true">↑</span></a>
+    </div>
   </footer>
   <template id="release-inventory">
 <!-- release-facts:v1:start -->
-Release inventory: v1.7.1 · 20 skills · 20 canonical commands · 1 alias · 21 command files · 8 gallery systems.
+Release inventory: v2.0.0 · 20 skills · 20 canonical commands · 1 alias · 21 command files · 8 gallery systems.
 <!-- release-facts:v1:end -->
   </template>
   <script>
     (function () {
       var root = document.documentElement;
       var themeButtons = [].slice.call(document.querySelectorAll('[data-test^="theme-"]'));
-      function setTheme(theme) {
-        if (['dark', 'light', 'contrast'].indexOf(theme) === -1) return;
-        root.dataset.theme = theme;
+      function syncThemeButtons(theme) {
         themeButtons.forEach(function (button) {
           button.setAttribute('aria-pressed', button.dataset.test === 'theme-' + theme ? 'true' : 'false');
         });
       }
+      function setTheme(theme) {
+        if (['dark', 'light', 'contrast'].indexOf(theme) === -1) return;
+        root.dataset.theme = theme;
+        syncThemeButtons(theme);
+        try { localStorage.setItem('tastecheck-theme', theme); } catch (_) {}
+      }
+      syncThemeButtons(root.dataset.theme || 'dark');
       themeButtons.forEach(function (button) {
         button.addEventListener('click', function () { setTheme(button.dataset.test.replace('theme-', '')); });
       });
@@ -585,12 +640,16 @@ Release inventory: v1.7.1 · 20 skills · 20 canonical commands · 1 alias · 21
       function cycleState() {
         if (!stateButton || !stateStatus) return;
         stateIndex = (stateIndex + 1) % states.length;
-        stateButton.textContent = states[stateIndex];
-        stateButton.disabled = states[stateIndex] === 'Disabled';
-        stateStatus.textContent = states[stateIndex] + ' state is visible.';
+        var label = states[stateIndex];
+        stateButton.textContent = label;
+        stateButton.disabled = label === 'Disabled';
+        if (label === 'Loading') stateButton.setAttribute('aria-busy', 'true');
+        else stateButton.removeAttribute('aria-busy');
+        stateStatus.textContent = label + ' state is visible.';
         if (stateButton.disabled) {
           window.setTimeout(function () {
             stateButton.disabled = false;
+            stateButton.removeAttribute('aria-busy');
             stateIndex = 0;
             stateButton.textContent = states[stateIndex];
             stateStatus.textContent = 'Disabled state shown; default state restored.';
@@ -606,12 +665,15 @@ Release inventory: v1.7.1 · 20 skills · 20 canonical commands · 1 alias · 21
         var value = email.value.trim();
         email.classList.remove('valid', 'invalid');
         if (!value) {
+          email.removeAttribute('aria-invalid');
           emailStatus.textContent = 'Add the rest of the address before you leave the field.';
-        } else if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(value)) {
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
           email.classList.add('invalid');
+          email.setAttribute('aria-invalid', 'true');
           emailStatus.textContent = 'Use a complete email address, like name@example.com.';
         } else {
           email.classList.add('valid');
+          email.setAttribute('aria-invalid', 'false');
           emailStatus.textContent = 'Email looks ready. Nothing was sent.';
         }
         return emailStatus.textContent;
@@ -667,7 +729,7 @@ Release inventory: v1.7.1 · 20 skills · 20 canonical commands · 1 alias · 21
         });
         return { failures: failures, warnings: [] };
       }
-      window.a11yAudit=runLandingA11yAudit;
+      if (!window.a11yAudit) window.a11yAudit = runLandingA11yAudit;
       window.tastecheckLanding={
         skillCount:20,
         skillNames:[].slice.call(document.querySelectorAll('[data-skill]')).map(function (node) { return node.dataset.skill; }).filter(function (name, index, list) { return list.indexOf(name) === index; }).sort(),
@@ -678,7 +740,8 @@ Release inventory: v1.7.1 · 20 skills · 20 canonical commands · 1 alias · 21
         showEmpty:showEmpty,
         showError:showError,
         retryList:retryList,
-        a11yAudit:window.a11yAudit
+        smokeA11y:runLandingA11yAudit,
+        a11yAudit:runLandingA11yAudit
       };
     }());
   </script>

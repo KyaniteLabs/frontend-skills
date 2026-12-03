@@ -3,7 +3,7 @@ description: Turn a comparison question into an honest, accessible chart or tabl
 argument-hint: "[the data / chart request]"
 ---
 
-Load and apply the **data-viz** skill (`~/.agents/skills/data-viz/SKILL.md`).
+Load and apply the installed **data-viz** skill (`~/.agents/skills/data-viz/SKILL.md`, `.claude/skills/data-viz/SKILL.md`, or repo-local `skills/data-viz/SKILL.md`).
 
 State the comparison question and data limitations first. Choose the form from the task,
 reading surface, density, and uncertainty—not a numeric shortcut. Keep geometry honest,

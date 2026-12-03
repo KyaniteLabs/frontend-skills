@@ -12,13 +12,29 @@ Every gap uses one `--space-*` scale; relationships create composition, not arbi
 
 ## The decision order
 
-1. Start with the 4px-base ladder `4/8/12/16/24/32/48/64/96px` and
-   `--space-section: clamp(48px, 32px + 4vw, 96px)` defaults. An alternate bounded scale
-   needs brief and observed-hierarchy evidence.
+1. Start with the 4px-base ladder plus a 2px micro-step for dense instrumentation
+   (`2/4/8/12/16/24/32/48/64/96px`, with `--space-0.5` = `0.125rem` for LED/tick/keycap
+   gutters) and `--space-section: clamp(3rem, 2rem + 4vw, 6rem)` (always `rem`, never
+   px-locked clamps). An alternate bounded scale needs brief and observed-hierarchy evidence.
 2. Map attachment, control, task, group, region, and chapter to visibly different steps
    (roughly ≥1.5× between levels), or document a content-pressure exception.
-3. Choose metronomic or intentional syncopated section rhythm from content pressure; explain it.
-4. Use `gap` and one-direction logical margins; explain any arbitrary-margin exception.
+3. Choose metronomic, syncopated, or zone-tiered rhythm from content pressure; explain it.
+4. Use `gap` and strictly one-direction logical margins (`margin-block-start` or `gap`, never
+   mixing top and bottom margins on sibling headings/paragraphs).
+
+## Micro-craft geometry (2026 Precision Layer)
+
+- **2px micro-step (`--space-0.5` / `0.125rem`):** reserved for dense workstation craft
+  (LED matrix gutters, vernier tick offsets, compact badge padding) without breaking the 4px ladder.
+- **Concentric border-radius math:** whenever a rounded control sits inside a rounded
+  container, set `r_inner = max(0, r_outer - pad)` (e.g., `12px` card with `8px` padding →
+  `4px` inner module; never nest `12px` inside `12px`).
+- **Asymmetric icon + label padding:** icons carry visual negative space around their glyph
+  box; trim `padding-inline-start` slightly tighter than `padding-inline-end` (e.g. `10px`
+  start vs `14px` end) so icon+label buttons feel optically centered.
+- **Hairline border-box compensation:** `1px solid` borders consume `2px` of inner height in
+  `border-box` controls; account for stroke width or use `inset` box-shadow hairlines when
+  aligning bordered and borderless controls side by side.
 
 ## Let content set the rhythm
 
@@ -45,10 +61,14 @@ defaults; rendered overrides record scale, map, and tradeoff.
 
 ## Migration and honest audit boundary
 
-Classify every literal by relationship. Starter disposition: `13px`→`12px` (`--space-3`),
-`17px`→`16px` (`--space-4`), bare `24px`→`var(--space-5)`; override only with observed
-hierarchy evidence. Keep `19px` unresolved; do not silently round it. Sole prose exception:
-documented following-paragraph `1em` spacing.
+Classify every literal by relationship and apply a general nearest-step + ambiguity threshold:
+- **Exact ladder hit:** replace bare literals (e.g., `16px`, `24px`, `32px`) directly with
+  their matching `--space-*` token.
+- **Near-step (≤1px delta from a ladder step):** snap to the nearest semantic token after
+  verifying the visual hierarchy does not collapse.
+- **Ambiguous midpoint (≥2px from both neighboring steps):** do **not** silently round;
+  record as `PENDING` with source location and ask or measure in context. Sole prose
+  exception: documented following-paragraph `1em` spacing.
 
 Use `assets/spacing-starter.css` as fixture/start. Without a target CSS fixture, mark audit
 `PENDING`, name it and the next action; never claim residual off-scale values are gone. The

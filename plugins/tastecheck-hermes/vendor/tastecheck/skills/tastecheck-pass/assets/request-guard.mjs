@@ -3,18 +3,30 @@
    not reach loopback, link-local or private-network services (cloud metadata, routers,
    dev databases) except the single origin being served.
    Name-based: it judges the URL's host as written. A public hostname that DNS-resolves
-   to a private address is not caught here. Zero dependencies. */
+   to a private address is caught by the egress proxy and guardedLinkCheck (egress-proxy.mjs),
+   which re-run this check on every resolved address. Blocks every RFC 6890 non-global IPv4
+   and IPv6 range, multicast, reserved space, and IPv6 forms that embed IPv4 (mapped,
+   translated, compatible, NAT64, 6to4). Zero dependencies. */
 
 const NETWORK_SCHEMES = new Set(["http:", "https:", "ws:", "wss:", "ftp:"]);
 const INTERNAL_SUFFIXES = [".localhost", ".local", ".localdomain", ".internal", ".lan", ".home.arpa"];
 
-function v4Internal(a, b) {
+/* Every IPv4 block RFC 6890 (and successors) marks as not globally reachable, plus multicast
+   and the reserved/broadcast space: none of these is a legitimate public destination for an
+   audited page. Takes the four octets. */
+function v4Internal(a, b, c = 0) {
   return a === 0 || a === 10 || a === 127 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
+    (a === 100 && b >= 64 && b <= 127) ||        // 100.64.0.0/10 shared address space (CGN)
+    (a === 169 && b === 254) ||                   // link-local / cloud metadata
     (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 0 && c === 0) ||          // 192.0.0.0/24 IETF protocol assignments
+    (a === 192 && b === 0 && c === 2) ||          // 192.0.2.0/24 TEST-NET-1
+    (a === 192 && b === 88 && c === 99) ||        // 192.88.99.0/24 deprecated 6to4 relay anycast
     (a === 192 && b === 168) ||
-    (a === 198 && (b === 18 || b === 19));
+    (a === 198 && (b === 18 || b === 19)) ||      // 198.18.0.0/15 benchmarking
+    (a === 198 && b === 51 && c === 100) ||       // 198.51.100.0/24 TEST-NET-2
+    (a === 203 && b === 0 && c === 113) ||        // 203.0.113.0/24 TEST-NET-3
+    a >= 224;                                      // 224.0.0.0/4 multicast, 240.0.0.0/4 reserved, 255.255.255.255
 }
 
 /* Expand a URL-normalised IPv6 literal (no brackets) into eight 16-bit groups, or null. */
@@ -37,11 +49,21 @@ function v6Groups(s) {
 function v6Internal(s) {
   const g = v6Groups(s);
   if (!g) return true; // cannot parse: fail closed
+  const v4 = (hi, lo) => v4Internal((hi >> 8) & 0xff, hi & 0xff, (lo >> 8) & 0xff);
   if (g.every((n) => n === 0) || (g.slice(0, 7).every((n) => n === 0) && g[7] === 1)) return true; // :: and ::1
-  if ((g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xffc0) === 0xfe80) return true; // fc00::/7 ULA, fe80::/10 link-local
-  const embedded = (g[6] >> 8) & 0xff, embeddedB = g[6] & 0xff;
-  if (g.slice(0, 5).every((n) => n === 0) && g[5] === 0xffff) return v4Internal(embedded, embeddedB); // ::ffff:a.b.c.d
-  if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((n) => n === 0)) return v4Internal(embedded, embeddedB); // 64:ff9b::/96 NAT64
+  if ((g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xffc0) === 0xfec0) return true; // fc00::/7 ULA, fe80::/10 link-local, fec0::/10 site-local
+  if ((g[0] & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+  if (g[0] === 0x2001 && g[1] === 0x0db8) return true; // 2001:db8::/32 documentation
+  if (g[0] === 0x2001 && g[1] < 0x0200) return true;   // 2001::/23 IETF protocol assignments (Teredo, ORCHID, benchmarking ...)
+  if (g[0] === 0x0100 && g.slice(1, 4).every((n) => n === 0)) return true; // 100::/64 discard-only
+  if (g[0] === 0x3fff && g[1] < 0x1000) return true;   // 3fff::/20 documentation (RFC 9637)
+  if (g[0] === 0x5f00) return true;                     // 5f00::/16 SRv6 SIDs
+  if (g.slice(0, 5).every((n) => n === 0) && g[5] === 0xffff) return v4(g[6], g[7]); // ::ffff:a.b.c.d mapped
+  if (g.slice(0, 4).every((n) => n === 0) && g[4] === 0xffff && g[5] === 0) return v4(g[6], g[7]); // ::ffff:0:a.b.c.d translated (RFC 2765)
+  if (g.slice(0, 6).every((n) => n === 0)) return v4(g[6], g[7]); // ::a.b.c.d IPv4-compatible (deprecated)
+  if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((n) => n === 0)) return v4(g[6], g[7]); // 64:ff9b::/96 NAT64
+  if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 0x0001) return true; // 64:ff9b:1::/48 local-use NAT64 (RFC 8215)
+  if (g[0] === 0x2002) return true; // 2002::/16 6to4: embeds an arbitrary (often private) IPv4; deprecated, never needed
   return false;
 }
 
@@ -49,7 +71,7 @@ function hostInternal(hostname) {
   let h = hostname.toLowerCase().replace(/\.$/, "");
   if (h.startsWith("[") && h.endsWith("]")) return v6Internal(h.slice(1, -1));
   const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h); // the URL parser has already normalised decimal/hex/short forms
-  if (m) return v4Internal(+m[1], +m[2]);
+  if (m) return v4Internal(+m[1], +m[2], +m[3]);
   if (h === "localhost" || !h.includes(".")) return true; // localhost and single-label intranet names
   return INTERNAL_SUFFIXES.some((x) => h.endsWith(x));
 }

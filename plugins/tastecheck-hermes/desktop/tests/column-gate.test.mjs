@@ -10,14 +10,15 @@ import { resolve } from 'node:path'
 
 globalThis.__tc = { cwd: '', notifies: [], errors: [], workspaces: [] }
 const { __columnGate: G } = await import(resolve(import.meta.dirname, '..', 'plugin.js'))
-const { GATE, GATE_MOVES, gateOf, newColumn, stampGate, markRestored, gateStampFor } = G
+const { GATE, GATE_MOVES, NON_VERDICT, gateOf, newColumn, stampGate, markUnaudited, retryGate, markRestored, gateStampFor, auditKind } = G
 
 /* from -> legal to-states; null = a column read back from storage (no gate). */
 const LEGAL = {
   null: ['RESTORED'],
-  PENDING: ['SHIP', 'HOLD'],
+  PENDING: ['SHIP', 'HOLD', 'UNAUDITED'],
   SHIP: [],
   HOLD: [],
+  UNAUDITED: ['PENDING'], /* not a verdict: the only state a retry leaves */
   RESTORED: []
 }
 const ALL = Object.values(GATE)
@@ -26,17 +27,20 @@ function columnIn(state) {
   if (state === null) return { seed: 1, roll: {} }
   if (state === 'RESTORED') { const c = { seed: 1, roll: {} }; markRestored(c); return c }
   const c = newColumn(1, {}, '<html></html>')
-  if (state !== 'PENDING') stampGate(c, state, ['r'])
+  if (state === 'UNAUDITED') markUnaudited(c, 'busy', ['r'])
+  else if (state !== 'PENDING') stampGate(c, state, ['r'])
   return c
 }
 
 function apply(col, to) {
   if (to === 'RESTORED') return markRestored(col)
+  if (to === 'UNAUDITED') return markUnaudited(col, 'error', ['r'])
+  if (to === 'PENDING') return retryGate(col)
   return stampGate(col, to, ['r'])
 }
 
 test('state table is exhaustive over GATE', () => {
-  assert.deepEqual(ALL.slice().sort(), ['HOLD', 'PENDING', 'RESTORED', 'SHIP'])
+  assert.deepEqual(ALL.slice().sort(), ['HOLD', 'PENDING', 'RESTORED', 'SHIP', 'UNAUDITED'])
   assert.deepEqual(Object.keys(GATE_MOVES).sort(), ALL.slice().sort())
   for (const s of ALL) assert.deepEqual([...GATE_MOVES[s]].sort(), LEGAL[s].filter((t) => t !== 'RESTORED').sort())
   assert.ok(Object.isFrozen(GATE) && Object.isFrozen(GATE_MOVES))
@@ -82,6 +86,48 @@ test('gateStampFor: only an explicit SHIP with ok === true ships', () => {
   assert.deepEqual(gateStampFor({ ok: false, verdict: 'HOLD', error: 'boom' }), ['HOLD', ['boom']])
   for (const junk of [null, undefined, 'SHIP', {}, { verdict: 'PENDING' }, { verdict: 'RESTORED' }, { ok: true, verdict: 'WEIRD' }]) {
     assert.deepEqual(gateStampFor(junk), ['HOLD', ['gate returned no valid verdict (fail closed)']])
+  }
+})
+
+test('UNAUDITED carries its kind, refuses non-verdict junk, and a retry clears it back to PENDING', () => {
+  assert.deepEqual([...NON_VERDICT].sort(), ['busy', 'error', 'refused'])
+  const c = newColumn(1, {}, 'x')
+  assert.throws(() => markUnaudited(c, 'verdict', ['r']), /not a non-verdict kind/)
+  assert.throws(() => markUnaudited(c, 'HOLD', ['r']), /not a non-verdict kind/)
+  assert.equal(gateOf(c), 'PENDING', 'a refused mark leaves the column PENDING')
+  markUnaudited(c, 'busy', ['gate busy: x'])
+  assert.equal(c.kind, 'busy')
+  assert.deepEqual(c.reasons, ['gate busy: x'])
+  retryGate(c)
+  assert.equal(gateOf(c), 'PENDING')
+  assert.ok(!('kind' in c), 'retry clears the kind')
+  assert.deepEqual(c.reasons, [])
+  stampGate(c, 'SHIP', [])
+  assert.throws(() => retryGate(c), /cannot move SHIP -> PENDING/, 'a verdict is never retried')
+})
+
+test('auditKind: typed kind is believed for non-verdicts; old backends are inferred', () => {
+  /* New backend: `kind` present. */
+  assert.equal(auditKind({ kind: 'verdict', ok: true, verdict: 'SHIP' }), 'verdict')
+  assert.equal(auditKind({ kind: 'verdict', ok: false, verdict: 'HOLD', hold_reasons: ['a'] }), 'verdict')
+  assert.equal(auditKind({ kind: 'busy', ok: false, verdict: 'HOLD' }), 'busy')
+  assert.equal(auditKind({ kind: 'refused', ok: false, verdict: 'HOLD' }), 'refused')
+  assert.equal(auditKind({ kind: 'error', ok: false, verdict: 'HOLD', error: 'x' }), 'error')
+  assert.equal(auditKind({ kind: 'verdict', ok: true, verdict: 'WEIRD' }), 'error', 'a claimed verdict must carry one')
+  assert.equal(auditKind({ kind: 'verdict', ok: false, verdict: 'SHIP' }), 'error', 'SHIP without ok is not a verdict')
+  assert.equal(auditKind({ kind: 'later', ok: false, verdict: 'HOLD' }), 'error', 'unknown kinds never teach taste')
+  /* Old backend: no `kind`. */
+  assert.equal(auditKind({ ok: true, verdict: 'SHIP', hold_reasons: [] }), 'verdict')
+  const busy = 'gate busy: another roll audit is running; click again when it finishes'
+  assert.equal(auditKind({ ok: false, verdict: 'HOLD', hold_reasons: [busy], error: busy }), 'busy')
+  assert.equal(auditKind({ ok: false, verdict: 'HOLD', reason: busy }), 'busy')
+  const refused = 'column is not self-contained: relative subresources (a.png) cannot be audited from srcdoc'
+  assert.equal(auditKind({ ok: false, verdict: 'HOLD', hold_reasons: [refused], error: refused }), 'refused')
+  assert.equal(auditKind({ ok: false, verdict: 'HOLD', hold_reasons: ['roll audit failed: boom'], error: 'roll audit failed: boom' }), 'error')
+  assert.equal(auditKind({ ok: false, verdict: 'HOLD', hold_reasons: ['contrast 2.9:1'], error: null }), 'verdict')
+  assert.equal(auditKind({ ok: false, verdict: 'HOLD', hold_reasons: ['contrast 2.9:1'] }), 'verdict')
+  for (const junk of [null, undefined, 'SHIP', {}, { verdict: 'PENDING' }, { ok: false, verdict: 'SHIP' }, { ok: true, verdict: 'WEIRD' }]) {
+    assert.equal(auditKind(junk), 'error', `junk ${JSON.stringify(junk)} is an error, not a verdict`)
   }
 })
 

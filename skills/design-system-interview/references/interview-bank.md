@@ -41,9 +41,12 @@ list. Confirm the mode separately because theme readiness changes implementation
 
 ### `density_shape` and `structure_rhythm`
 
-Ask about information pressure and the reading path together. Test whether the work
-needs a repeated operational cadence, a paced narrative cadence, or deliberately varied
-sections. Ask for a concrete hierarchy conflict before proposing a grid.
+Ask about information pressure, material depth, and the reading path together. Test whether
+the work needs a repeated operational cadence, a paced narrative cadence, or zone-tiered
+density (spacious framing around dense calibrated control rails/inspectors). Explicitly ask
+which elevation/material regime fits the domain—flat-hairline, layered-shadow,
+tactile-recessed (for hardware/audio/workstation tools with inset wells and bevels), or
+architectural-ruled—and confirm concentric corner-radius behavior before proposing a layout.
 
 ### `signature` and `imagery_iconography`
 

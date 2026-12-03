@@ -5,7 +5,7 @@
  *
  * Usage:
  *   node tools/tasteroll/mint-inventory.mjs
- *   node tools/tasteroll/mint-inventory.mjs --out skills/tasteroll/assets/tasteroll-inventory.json
+ *   node tools/tasteroll/mint-inventory.mjs --out site/data/tasteroll-inventory.json
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -18,7 +18,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, '../..');
 
 function parseArgs(argv) {
-  let out = resolve(root, 'skills/tasteroll/assets/tasteroll-inventory.json');
+  let out = resolve(root, 'site/data/tasteroll-inventory.json');
   let seed = 'tasteroll-live-demo-v1';
   for (let i = 2; i < argv.length; i++) {
     if (argv[i] === '--out' && argv[i + 1]) out = resolve(argv[++i]);

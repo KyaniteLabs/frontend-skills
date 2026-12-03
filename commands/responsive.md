@@ -3,7 +3,7 @@ description: Make a layout survive narrow, wide, embedded, and zoomed contexts
 argument-hint: "[file/path or text, optional]"
 ---
 
-Load and apply the **responsive-layout** skill (`~/.agents/skills/responsive-layout/SKILL.md`).
+Load and apply the installed **responsive-layout** skill (`~/.agents/skills/responsive-layout/SKILL.md`, `.claude/skills/responsive-layout/SKILL.md`, or repo-local `skills/responsive-layout/SKILL.md`).
 
 Preserve the reading order and task hierarchy with intrinsic layout and content-led
 breakpoints. Test narrow and wide containers, long content, embedded slots, input

@@ -3,6 +3,47 @@
 All notable changes to the tastecheck skill pack. Format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow semver.
 
+## [2.0.0] — 2026-12-03
+
+This release follows a full audit of the Hermes plugin, the eval pipeline, the QA runner and the docs (68 findings).
+
+### Added — formal verification of the gate latch
+
+- **Lean 4 workspace at `verification/lean/`,** run with `npm run verify:formal`. `Latch.lean` models the Hermes plugin's ledger latch and proves that only a SHIP or HOLD clears a latched target and that an ERROR never reopens a stale SHIP. Further modules prove fail-closed release-gate soundness, exact WCAG contrast, layout geometry invariants and eval-integrity rules.
+- **Proof hygiene in CI terms:** zero-warning build, no `sorry` or other escapes, standard axioms only, and a Node conformance test of the JS code against policy vectors exported from the proofs. The proofs cover the models; the conformance and property tests tie the implementation to them.
+
+### Added — 2026 Slop & Craftsmanship Rubric v2
+
+- **Slop now has two shapes.** The `deslop-ui` rubric still rejects 2024-era generic AI tells (purple gradients, pill CTAs, default type, card-grid sameness). It now also rejects 2026-era over-simplification: stripped-down, under-built "minimal" pages that flatten dense tools into sparse cards and skip real craft, plus optical slop, detached overlays, trapped mobile modals and dev leaks. A craftsmanship and density check runs before any detail is deleted, and `gate-audit.js` flags sparse over-simplified card grids.
+
+### Added — Gyro deterministic craft checks
+
+- **New browser probes:** text collision, mobile modal escape, detached popover overlap, proportional axis ticks, and a production dev/container leak gate. Every probe now declares which statuses allow SHIP; anything else is HOLD.
+- **`report.html` contact sheet.** Every audit writes a visual contact sheet of its screenshots and probe results next to `evidence.json`.
+
+### Fixed — Hermes plugin hardening
+
+- **Process handling.** TMPDIR is still shortened so Chrome's socket paths stay short, and the per-run temp directory is now created under the shortened base. After a timeout the wait is bounded, with SIGKILL escalation to the whole process group.
+- **Completion gate.** Artifacts given as objects (`{"path": ...}`) are read, not skipped. Completions are classified as required, exempt or indeterminate; indeterminate frontend claims are held. The frontend source list now includes `.js .mjs .ts .tsx .jsx .svelte .vue .astro .css .scss`.
+- **Evidence and verdicts.** One closed evidence schema; the tool returns the final persisted outcome, not a verdict that changed during the write. SHIPs are bound to content digests and sub-second mtimes.
+- **Ledger latch.** The latch is transactional and keyed by workspace and target. ERROR never clears it.
+- **Disclosure and access.** URL credentials are redacted, and status output is scoped to the current workspace. `/files/*` authorization is hardened, and ledger-write failures are surfaced instead of dropped.
+- **Dashboard and Desktop.** `/roll-audit` returns a typed `kind` (`verdict`, `busy`, `refused`, `error`), and only real verdicts teach the taste learner. The Taste Roll pane shows busy state with a retry and uses a single live region for announcements.
+
+### Fixed — QA runner
+
+- The sandboxed Chrome launch is now tested, a timed-out path is reported as an explicit failure instead of an exit code, and each audit's process tree is cleaned up.
+
+### Fixed — web surfaces
+
+- Landing and Taste Roll page fixes.
+
+### Changed — docs
+
+- The Hermes plugin is documented in README, AGENTS.md, ARCHITECTURE.md, PRODUCT.md and `llms.txt`, with its install command and the exact test commands CI runs. AGENTS.md and CONTRIBUTING.md no longer call `npm test` the full suite; they list the plugin, QA and formal checks it does not cover.
+- The README describes the current named-probe harness and the npm CLI alongside `install.sh`, and states the Node 22 floor the package declares.
+- PRODUCT.md is a product brief again. SECURITY.md names the supported channel, the plugin's file endpoints and the ledger key. Historical plans and handoffs are marked as historical records, not instructions. Personal names, internal routing notes and a dangling internal path were removed. `docs/EFFECTIVENESS-V2.md` says the rehearsal is blocked until its protocol is re-attested.
+
 ## [1.7.1] — 2026-11-27
 
 ### Fixed — Hermes plugin 0.2.0: roast pass (every finding from the Opus, Sol and GLM reviews)
@@ -12,7 +53,7 @@ All notable changes to the tastecheck skill pack. Format follows
 - **Less reach by default.** Link checks (25 same-origin GETs) are off unless `fetch_links: true`. JavaScript dialogs are dismissed. Data files (`.json .map .webmanifest .txt .xml`) are served only from the audited page's directory. Each run gets its own temp directory, removed afterwards. The evidence records the Chrome sandbox state and whether links were fetched.
 - **Messaging surfaces see no local paths.** Slash replies scrub home, workspace and other absolute paths. Slash arguments take one target: Windows paths are kept as typed, a path with spaces needs quotes, and extra words are an error.
 - **Taste Roll:** restored history is stored as an absolute path and re-checked against the workspace before any read, so a wider folder grant can't pull in a sibling project. A failed surface switch no longer re-opens the folder picker. The dashboard refuses columns with relative subresources, returns "busy" immediately instead of waiting up to 240 s, prunes under the lock without touching the active audit, and `/health` never 500s.
-- **CI runs the full plugin suite against real Hermes** (the floor v0.21.6 and the current v0.23.1, each pinned by commit) with `TASTECHECK_REQUIRE_RUNTIME=1`, so they can't silently skip.
+- **CI runs the full plugin suite against real Hermes** (the floor v0.21.6 and the current v0.23.1, each pinned by commit) with `TASTECHECK_REQUIRE_RUNTIME=1`, so the runtime-dependent tests can't silently skip.
 - **Docs:** README discloses the defaults above, the profile-edit workflow and the test dependencies. The demo script has an honest HOLD branch and no longer promises the pane opens beside the chat.
 
 ### Changed — icon
@@ -34,11 +75,11 @@ All notable changes to the tastecheck skill pack. Format follows
 
 ### Changed — npm release 1.7.1
 
-- **`package.json` now carries `publishConfig.access: "public"`,** so `npm publish` makes the package public without a flag. The npm package is `@kyanitelabs/tastecheck`: `1.7.0` has been on the public registry since 2026-11-25 and matches commit `efc101f` file for file. That supersedes the "no new npm scope" note directly below, which was true when it was written.
+- **`package.json` now carries `publishConfig.access: "public"`,** so `npm publish` makes the package public without a flag. The npm package is `@kyanitelabs/tastecheck`: `1.7.0` has been on the public registry since 2026-11-25. That supersedes the "no new npm scope" note directly below, which was true when it was written. *(Correction added in 2.0.0: the published 1.7.0 tarball does contain the CLI, including `audit`, but it omits a helper that `tastecheck profile` imports, so it is not a file-for-file match of the checkout.)*
 
 ### Changed — public install is git clone (no new npm scope)
 
-- **Install from git:** `git clone https://github.com/KyaniteLabs/tastecheck && ./tastecheck/install.sh`. That is the verified public path. A KyaniteLabs-scoped npm name is not in the registry. The last published package remains `@puenteworks/tastecheck@1.7.0` (an `install.sh` trampoline; not deprecated). Publishing a new npm scope stays gated.
+- **Install from git:** `git clone https://github.com/KyaniteLabs/tastecheck && ./tastecheck/install.sh`. That is the verified public path. A KyaniteLabs-scoped npm name is not in the registry. *(Superseded by the note above: `@kyanitelabs/tastecheck` was published later.)* The last published package remains `@puenteworks/tastecheck@1.7.0` (an `install.sh` trampoline; not deprecated). Publishing a new npm scope stays gated.
 
 ## [1.7.0] — 2026-09-25
 

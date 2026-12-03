@@ -29,7 +29,7 @@
 }
 *{box-sizing:border-box;margin:0}
 html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.7;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.7;-webkit-font-smoothing:antialiased;overflow-x:clip}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--sage);outline-offset:3px;border-radius:6px}
 .skip{position:absolute;left:-999px}.skip:focus{left:14px;top:14px;z-index:99;background:var(--sage);color:var(--bg);padding:.6em 1em;border-radius:var(--rp)}
@@ -87,7 +87,7 @@ h2{font-weight:800;font-size:clamp(1.9rem,1.4rem + 2.4vw,3rem);line-height:1.1;l
 .sitem h3{font-weight:800;font-size:.98rem;margin-bottom:.1rem}.sitem p{color:var(--muted);font-size:.86rem;line-height:1.55}
 /* cluster card — base */
 .sk-cluster{border-radius:calc(var(--r) + 4px);padding:1.6rem 1.8rem}
-.sk-cluster .sk-head{font-weight:800;font-size:.75rem;letter-spacing:.07em;text-transform:uppercase;color:var(--sage-deep);opacity:.75;margin-bottom:1.1rem}
+.sk-cluster .sk-head{font-weight:800;font-size:.75rem;letter-spacing:.07em;text-transform:uppercase;color:var(--sage-deep);margin-bottom:1.1rem}
 /* cluster tints — warm alternation */
 .sk-cluster.tint-a{background:var(--tint-s)}
 .sk-cluster.tint-b{background:var(--tint-c)}
@@ -126,10 +126,10 @@ h2{font-weight:800;font-size:clamp(1.9rem,1.4rem + 2.4vw,3rem);line-height:1.1;l
 .cmd{font-family:ui-monospace,Menlo,monospace;font-size:clamp(.85rem,.7rem + .5vw,1rem);background:rgba(0,0,0,.22);border-radius:14px;padding:1.1rem 1.3rem;margin-top:1.2rem;overflow-x:auto}.cmd .c{color:#ffd9a8}
 footer{border-top:1px solid var(--line);padding-block:2.2rem;color:var(--muted);font-size:.9rem}
 footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}footer b{color:var(--ink);font-weight:800}footer b i{color:var(--terra);font-style:normal}
-/* reveal — gentle; gated behind .js so content shows without JS */
-.js .rv{opacity:0;transform:translateY(16px)}
-.js .rv.in{opacity:1;transform:none;transition:opacity .45s ease-out,transform .45s ease-out}
-@media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none}*{transition-duration:.01ms!important}}
+/* progressive reveal — content visible by default; JS marks only offscreen elements */
+.rv{opacity:1;transform:none;transition:opacity .45s ease-out,transform .45s ease-out}
+.rv[data-reveal="pending"]{opacity:0;transform:translateY(16px)}
+@media(prefers-reduced-motion:reduce){.rv[data-reveal="pending"]{opacity:1;transform:none}*{transition-duration:.01ms!important}}
 </style><style id="tc-nav">
 :root{--tc-bg:var(--bg);--tc-ink:var(--ink);--tc-line:var(--line);--tc-muted:var(--muted);--tc-accent:var(--terra)}
 .tc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem 1.2rem;justify-content:space-between;background:var(--tc-bg);color:var(--tc-ink);border-bottom:1px solid var(--tc-line);padding:.55rem clamp(1rem,3vw,2rem);font:600 .8rem system-ui,-apple-system,sans-serif}
@@ -150,7 +150,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="tc-bar"><a class="tc-home" href="../../">&#8617; tastecheck</a><nav class="tc-grp tc-samples" aria-label="Design-system samples"><span class="tc-lbl">Samples</span><a href="../copper/">Copper</a><a href="../swiss/">Swiss</a><a href="../maximal/">Maximal</a><a href="../concrete/">Concrete</a><a href="../clay/" aria-current="page">Clay</a><a href="../dispatch/">Dispatch</a><a href="../verge/">Verge</a><a href="../">Gallery</a></nav><div class="tc-pal" role="group" aria-label="Color palette"><span class="tc-lbl">Palette</span><button type="button" data-pal="a" aria-pressed="true" aria-label="Sage palette" title="Sage" style="background:#4f6f4a"></button><button type="button" data-pal="b" aria-pressed="false" aria-label="Slate palette" title="Slate" style="background:#3f6a86"></button><button type="button" data-pal="c" aria-pressed="false" aria-label="Plum palette" title="Plum" style="background:#6a4a78"></button></div></div>
+<div class="tc-bar"><a class="tc-home" href="../../">&#8617; tastecheck</a><nav class="tc-grp tc-samples" aria-label="Design-system samples"><span class="tc-lbl">Samples</span><a href="../copper/">Copper</a><a href="../swiss/">Swiss</a><a href="../maximal/">Maximal</a><a href="../concrete/">Concrete</a><a href="../clay/" aria-current="page">Clay</a><a href="../dispatch/">Dispatch</a><a href="../verge/">Verge</a><a href="../tasteroll/">Seed</a><a href="../">Gallery</a></nav><div class="tc-pal" role="group" aria-label="Color palette"><span class="tc-lbl">Palette</span><button type="button" data-pal="a" aria-pressed="true" aria-label="Sage palette" title="Sage" style="background:#4f6f4a"></button><button type="button" data-pal="b" aria-pressed="false" aria-label="Slate palette" title="Slate" style="background:#3f6a86"></button><button type="button" data-pal="c" aria-pressed="false" aria-label="Plum palette" title="Plum" style="background:#6a4a78"></button></div></div>
 <header><div class="wrap nav">
   <span class="brand">taste<i>check</i></span>
   <details><summary aria-label="Menu">Menu ▾</summary><div class="menu"><a href="#skills">Skills</a><a href="#how">How it works</a><a href="#why">What it refuses</a><a href="#install">Install</a></div></details>
@@ -161,7 +161,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   <div>
     <span class="kicker">design intelligence for AI agents</span>
     <h1>Make it yours, not the <span class="a">average</span>.</h1>
-    <p class="lede">Every AI builds the same site. tastecheck interviews you into a real design system first — then 19 skills make sure your agent ships taste, not slop.</p>
+    <p class="lede">Every AI builds the same site. tastecheck interviews you into a real design system first — then 20 skills make sure your agent ships taste, not slop.</p>
     <div class="actions"><a class="btn btn-primary" href="https://github.com/KyaniteLabs/tastecheck">Run a taste check →</a><a class="btn btn-ghost" href="#skills">See the skills</a></div>
     <p class="trust">Works with <b>Claude Code</b> · <b>Codex</b> · <b>Gemini</b> · <b>Cursor</b> · MIT</p>
   </div>
@@ -169,60 +169,61 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 </div></section>
 
 <section id="skills"><div class="wrap rv">
-  <p class="eyebrow">nineteen skills</p>
+  <p class="eyebrow">twenty skills</p>
   <h2>What you get. All of it.</h2>
   <p class="slede">Each skill is a checkable contract — a real outcome you can hold, not a vibe.</p>
   <div class="sgroups">
 
-    <!-- Direction — full width, 2 skills side by side inside -->
+    <!-- Direction — full width, 3 skills inside -->
     <div class="sk-cluster tint-b sk-dir">
       <p class="sk-head">Direction</p>
       <div class="sk-skills">
         <div class="sitem"><span class="pn">00</span><div><h3>design-system-interview</h3><p>Grills you into a committed system + tokens before code.</p></div></div>
-        <div class="sitem"><span class="pn">01</span><div><h3>improve-existing-website</h3><p>Audit a site, infer its intended system, and make it true.</p></div></div>
+        <div class="sitem"><span class="pn">01</span><div><h3>tasteroll</h3><p>Roll a seeded, constrained design direction inside contrast &amp; craft rails.</p></div></div>
+        <div class="sitem"><span class="pn">02</span><div><h3>improve-existing-website</h3><p>Audit a site, infer its intended system, and make it true.</p></div></div>
       </div>
     </div>
 
     <!-- Foundations — medium, spans 2 columns -->
     <div class="sk-cluster tint-a sk-fnd">
       <p class="sk-head">Foundations</p>
-      <div class="sitem"><span class="pn">02</span><div><h3>color-system</h3><p>OKLCH palettes that pass contrast.</p></div></div>
-      <div class="sitem"><span class="pn">03</span><div><h3>web-typography</h3><p>Scale, measure, rhythm, font loading.</p></div></div>
-      <div class="sitem"><span class="pn">04</span><div><h3>spacing-system</h3><p>One --space-* scale; section rhythm.</p></div></div>
-      <div class="sitem"><span class="pn">05</span><div><h3>theming</h3><p>Light + dark + high-contrast from one token set.</p></div></div>
+      <div class="sitem"><span class="pn">03</span><div><h3>color-system</h3><p>OKLCH palettes that pass contrast.</p></div></div>
+      <div class="sitem"><span class="pn">04</span><div><h3>web-typography</h3><p>Scale, measure, rhythm, font loading.</p></div></div>
+      <div class="sitem"><span class="pn">05</span><div><h3>spacing-system</h3><p>One --space-* scale; section rhythm.</p></div></div>
+      <div class="sitem"><span class="pn">06</span><div><h3>theming</h3><p>Light + dark + high-contrast from one token set.</p></div></div>
     </div>
 
     <!-- Surface — narrower, stacks beside Foundations -->
     <div class="sk-cluster tint-c sk-surf">
       <p class="sk-head">Surface</p>
-      <div class="sitem"><span class="pn">10</span><div><h3>micro-motion</h3><p>Gentle feedback with a complete reduced-motion path.</p></div></div>
-      <div class="sitem"><span class="pn">11</span><div><h3>data-viz</h3><p>Honest, Tufte-informed charts.</p></div></div>
-      <div class="sitem"><span class="pn">12</span><div><h3>art-direction</h3><p>Imagery, illustration, iconography as committed decisions.</p></div></div>
+      <div class="sitem"><span class="pn">11</span><div><h3>micro-motion</h3><p>Gentle feedback with a complete reduced-motion path.</p></div></div>
+      <div class="sitem"><span class="pn">12</span><div><h3>data-viz</h3><p>Honest, Tufte-informed charts &amp; vernier telemetry.</p></div></div>
+      <div class="sitem"><span class="pn">13</span><div><h3>art-direction</h3><p>Imagery, illustration, iconography as committed decisions.</p></div></div>
     </div>
 
     <!-- Structure & Behavior -->
     <div class="sk-cluster tint-c sk-str">
       <p class="sk-head">Structure &amp; Behavior</p>
-      <div class="sitem"><span class="pn">06</span><div><h3>responsive-layout</h3><p>Survives any width.</p></div></div>
-      <div class="sitem"><span class="pn">07</span><div><h3>component-states</h3><p>Every interactive state + ARIA.</p></div></div>
-      <div class="sitem"><span class="pn">08</span><div><h3>form-ux</h3><p>Forms people actually finish.</p></div></div>
-      <div class="sitem"><span class="pn">09</span><div><h3>empty-states</h3><p>Empty / loading / error, handled.</p></div></div>
+      <div class="sitem"><span class="pn">07</span><div><h3>responsive-layout</h3><p>Survives any width.</p></div></div>
+      <div class="sitem"><span class="pn">08</span><div><h3>component-states</h3><p>Every interactive state + ARIA.</p></div></div>
+      <div class="sitem"><span class="pn">09</span><div><h3>form-ux</h3><p>Forms people actually finish.</p></div></div>
+      <div class="sitem"><span class="pn">10</span><div><h3>empty-states</h3><p>Empty / loading / error, handled.</p></div></div>
     </div>
 
     <!-- Inclusive -->
     <div class="sk-cluster tint-b sk-incl">
       <p class="sk-head">Inclusive</p>
-      <div class="sitem"><span class="pn">13</span><div><h3>a11y-pass</h3><p>Runnable WCAG 2.2 AA audit.</p></div></div>
-      <div class="sitem"><span class="pn">14</span><div><h3>cognitive-a11y</h3><p>ADHD · autism · dyslexia · neurodivergence.</p></div></div>
-      <div class="sitem"><span class="pn">15</span><div><h3>i18n-ready</h3><p>Multilingual-resilient UI; EN/ES first-class.</p></div></div>
+      <div class="sitem"><span class="pn">14</span><div><h3>a11y-pass</h3><p>Runnable WCAG 2.2 AA audit.</p></div></div>
+      <div class="sitem"><span class="pn">15</span><div><h3>cognitive-a11y</h3><p>ADHD · autism · dyslexia · neurodivergence.</p></div></div>
+      <div class="sitem"><span class="pn">16</span><div><h3>i18n-ready</h3><p>Multilingual-resilient UI; EN/ES first-class.</p></div></div>
     </div>
 
     <!-- Ship — accent sage card -->
     <div class="sk-cluster tint-ship sk-ship">
       <p class="sk-head">Ship</p>
-      <div class="sitem"><span class="pn">16</span><div><h3>deslop-ui</h3><p>Strip the AI tells — visual and structural.</p></div></div>
-      <div class="sitem"><span class="pn">17</span><div><h3>humanize-copy</h3><p>Remove the ChatGPT accent from writing.</p></div></div>
-      <div class="sitem"><span class="pn">18</span><div><h3>tastecheck-pass</h3><p>The ship gate: every self-check, run + reported.</p></div></div>
+      <div class="sitem"><span class="pn">17</span><div><h3>deslop-ui</h3><p>Strip 2024 &amp; 2026 AI tells without flattening craft.</p></div></div>
+      <div class="sitem"><span class="pn">18</span><div><h3>humanize-copy</h3><p>Remove the LLM accent and dev-artifact leaks.</p></div></div>
+      <div class="sitem"><span class="pn">19</span><div><h3>tastecheck-pass</h3><p>The ship gate: every self-check, run + reported.</p></div></div>
     </div>
 
   </div>
@@ -233,9 +234,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   <h2>It interviews you first.</h2>
   <p class="slede">No menus. It surfaces every decision you didn’t know you had, gently and unhurriedly.</p>
   <div class="flow">
-    <div class="frow"><div class="peb"><span class="num">01</span></div><div><h3>It grills you</h3><p>Function first, then references — it finds the pattern across what you love.</p><div class="q">”’Modern’ is a non-answer — name one you’d resemble.”</div></div></div>
-    <div class="frow"><div class="peb"><span class="num">02</span></div><div><h3>It commits</h3><p>OKLCH palette with verified contrast, real type, structure, motion — as tokens.</p><div class="q">”One dominant color, not five. And not indigo→violet.”</div></div></div>
-    <div class="frow"><div class="peb"><span class="num">03</span></div><div><h3>It builds &amp; checks</h3><p>The skills apply the system, then audit the result against your spec.</p><div class="q">”That wine-red is the new tell. For your energy, push here.”</div></div></div>
+    <div class="frow"><div class="peb"><span class="num">01</span></div><div><h3>It grills you</h3><p>Function first, then references — it finds the pattern across what you love.</p><div class="q">“‘Modern’ is a non-answer — name one you’d resemble.”</div></div></div>
+    <div class="frow"><div class="peb"><span class="num">02</span></div><div><h3>It commits</h3><p>OKLCH palette with verified contrast, real type, structure, motion — as tokens.</p><div class="q">“One dominant color, not five. And not indigo→violet.”</div></div></div>
+    <div class="frow"><div class="peb"><span class="num">03</span></div><div><h3>It builds &amp; checks</h3><p>The skills apply the system, then audit the result against your spec.</p><div class="q">“That wine-red is the new tell. For your energy, push here.”</div></div></div>
   </div>
 </div></section>
 
@@ -246,7 +247,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   <div class="slops">
     <div class="slop"><div class="sw p" data-tastecheck-exhibit></div><div class="sw c" data-tastecheck-exhibit></div><h3>The look</h3><p>Purple gradient or editorial serif — the same average, one season apart.</p></div>
     <div class="slop"><div class="wf" data-tastecheck-exhibit aria-hidden="true"><div class="h"></div><div class="r"><span></span><span></span><span></span></div></div><h3>The structure</h3><p>Centered hero, three cards, equal grid — the same bones under any skin.</p></div>
-    <div class="slop"><div class="slopx" data-tastecheck-exhibit aria-hidden="true"><s>”delve”</s><s>”in today’s fast-paced world”</s><s>”it’s not just X, it’s Y”</s></div><h3>The copy</h3><p>The ChatGPT accent — buzzwords, hedging, one tired rhythm. We strip it.</p></div>
+    <div class="slop"><div class="slopx" data-tastecheck-exhibit aria-hidden="true"><s>“delve”</s><s>“in today’s fast-paced world”</s><s>“it’s not just X, it’s Y”</s></div><h3>The copy</h3><p>The ChatGPT accent — buzzwords, hedging, one tired rhythm. We strip it.</p></div>
   </div>
 </div></section>
 
@@ -260,12 +261,12 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 <footer><div class="wrap"><b>taste<i>check</i></b><span>taste is the only moat · MIT · sample · Clay / Soft humanist</span></div></footer>
 
 <script>
-document.documentElement.classList.add('js');
-document.querySelector('summary')?.addEventListener('click',function(){var s=this;setTimeout(function(){s.setAttribute('aria-expanded',s.closest('details').open)},0)});
 (function(){var rm=matchMedia('(prefers-reduced-motion: reduce)').matches;var els=[].slice.call(document.querySelectorAll('.rv'));
- if(rm||!('IntersectionObserver'in window)){els.forEach(e=>e.classList.add('in'));return;}
- var io=new IntersectionObserver(function(es){es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}})},{threshold:0,rootMargin:'0px 0px -8% 0px'});
- els.forEach(e=>io.observe(e));setTimeout(()=>els.forEach(e=>e.classList.add('in')),1500);})();
+ if(rm||!('IntersectionObserver'in window))return;
+ var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.dataset.reveal='shown';io.unobserve(en.target);}})},{threshold:0,rootMargin:'0px 0px -8% 0px'});
+ els.forEach(function(e){if(e.getBoundingClientRect().top>window.innerHeight*.96){e.dataset.reveal='pending';io.observe(e);}});
+ window.addEventListener('pageshow',function(){els.forEach(function(e){e.dataset.reveal='shown';});});
+ setTimeout(function(){els.forEach(function(e){e.dataset.reveal='shown';});},1500);})();
 </script>
 <script>(function(){var P={"a": {"--sage": "#4f6f4a", "--sage-deep": "#3c5639", "--terra": "#b5532f"}, "b": {"--sage": "#3f6a86", "--sage-deep": "#2c4a5e", "--terra": "#a8542f"}, "c": {"--sage": "#6a4a78", "--sage-deep": "#4e3559", "--terra": "#9c5a2a"}};var r=document.documentElement;document.querySelectorAll(".tc-pal button").forEach(function(b){b.addEventListener("click",function(){var p=P[b.dataset.pal];if(!p)return;Object.keys(p).forEach(function(k){r.style.setProperty(k,p[k])});document.querySelectorAll(".tc-pal button").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});});});})();</script>
 </body></html>

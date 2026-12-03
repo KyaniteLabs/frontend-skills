@@ -61,8 +61,13 @@ body {
   font-synthesis: none;            /* don't fake bold/italic — load the real cut */
   font-optical-sizing: auto;       /* let variable fonts adapt to size */
   text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+}
+/* Smooth light-on-dark only; leave light-mode text crisp on standard-DPI screens */
+@media (prefers-color-scheme: dark) {
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 }
 
 /* --- Headings: tight leading, balanced wrap, slight negative tracking on display --- */
@@ -115,9 +120,11 @@ blockquote {
 code, pre, kbd, samp { font-family: var(--font-mono); font-size: 0.9em; }
 pre { max-width: 100%; overflow-x: auto; line-height: 1.45; }
 
-/* --- Tables / numerals: align figures in columns --- */
-table { font-variant-numeric: tabular-nums; border-collapse: collapse; }
-.tabular-nums { font-variant-numeric: tabular-nums; }
+/* --- Tables & telemetry numerals: zero-jitter columns + unit kerning --- */
+table { font-variant-numeric: tabular-nums lining-nums; border-collapse: collapse; }
+.tabular-nums { font-variant-numeric: tabular-nums lining-nums; }
+.telemetry { font-variant-numeric: tabular-nums lining-nums slashed-zero; }
+.telemetry .unit { margin-inline-start: 0.18em; }
 
 /* --- Truncation helper for cards --- */
 .line-clamp-3 {
@@ -130,14 +137,7 @@ table { font-variant-numeric: tabular-nums; border-collapse: collapse; }
   h1, h2, h3 { text-box: trim-both cap alphabetic; }
 }
 
-/* --- Respect reduced motion --- */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important;
-    transition-duration: .01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
+/* Reduced motion is owned by micro-motion (gate movement per component rather than a global kill switch). */
 
 /* ============================================================================
    WEB-FONT MODE (optional) — uncomment and adapt to load a brand font with

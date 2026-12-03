@@ -32,6 +32,7 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -114,6 +115,33 @@ def _settings_from_config() -> Dict[str, Any]:
     return value
 
 
+_TRUE = frozenset({"1", "true", "yes", "on"})
+_FALSE = frozenset({"0", "false", "no", "off", ""})
+
+
+def _coerce(key: str, val: Any) -> Any:
+    """Type-check one setting against its default's type. A YAML string ``"false"`` is
+    not truthy; an unparseable value falls back to the default (with a warning)."""
+    default = DEFAULTS[key]
+    if isinstance(default, bool):
+        if isinstance(val, bool):
+            return val
+        if isinstance(val, str) and val.strip().lower() in _TRUE | _FALSE:
+            return val.strip().lower() in _TRUE
+        if isinstance(val, int) and val in (0, 1):
+            return bool(val)
+    elif isinstance(default, int):
+        if isinstance(val, (int, float)) and not isinstance(val, bool) and val > 0:
+            return int(val)
+        if isinstance(val, str) and val.strip().isdigit() and int(val) > 0:
+            return int(val)
+    elif isinstance(default, str):
+        if isinstance(val, str):
+            return val
+    logger.warning("tastecheck: setting %s has an invalid value %r; using the default %r", key, val, default)
+    return default
+
+
 def _cfg(key: str) -> Any:
     try:
         if _ctx is not None:
@@ -122,7 +150,7 @@ def _cfg(key: str) -> Any:
             val = _settings_from_config().get(key)
     except Exception:
         val = None
-    return DEFAULTS[key] if val is None else val
+    return DEFAULTS[key] if val is None else _coerce(key, val)
 
 
 # --- storage ----------------------------------------------------------------
@@ -147,12 +175,22 @@ def _migrate_legacy(new_dir: Path) -> None:
         logger.debug("tastecheck: legacy profile migration failed", exc_info=True)
 
 
+_FALLBACK_WARNED = False
+
+
 def _data_dir() -> Path:
     try:
         from plugins.plugin_storage import plugin_data_dir
 
         p = plugin_data_dir(PLUGIN_NAME)
     except Exception:
+        global _FALLBACK_WARNED
+        if not _FALLBACK_WARNED and _ctx is not None:
+            # Inside a Hermes process the profile-aware storage helper should exist; a
+            # fallback root can split the ledger, key and latch from the real profile.
+            _FALLBACK_WARNED = True
+            logger.warning("tastecheck: plugins.plugin_storage unavailable; using $HERMES_HOME/plugin-data "
+                           "(ledger, key and latch may differ from the active Hermes profile)")
         home = os.environ.get("HERMES_HOME") or str(Path.home() / ".hermes")
         p = Path(home) / "plugin-data" / PLUGIN_NAME
         p.mkdir(parents=True, exist_ok=True)
@@ -189,38 +227,63 @@ def _save_json(path: Path, payload: Any) -> None:
         raise
 
 
-_THREAD_LOCK = threading.Lock()
+_THREAD_LOCK = threading.RLock()
+LOCK_TIMEOUT_S = 30.0
+
+
+class LockTimeout(RuntimeError):
+    pass
 
 
 @contextmanager
-def _locked(path: Path):
-    """Exclusive cross-thread + cross-process lock for a read-modify-write of *path*."""
+def _locked(path: Path, timeout: float = LOCK_TIMEOUT_S):
+    """Exclusive cross-thread + cross-process lock for a read-modify-write of *path*.
+    Bounded: a hung holder raises LockTimeout instead of stalling the gate forever."""
     lock_path = path.with_name(path.name + ".lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with _THREAD_LOCK, open(lock_path, "a+b") as fh:
-        if os.name == "nt":
-            import msvcrt
+    deadline = time.monotonic() + timeout
+    if not _THREAD_LOCK.acquire(timeout=timeout):
+        raise LockTimeout(f"timed out waiting for {lock_path.name}")
+    try:
+        with open(lock_path, "a+b") as fh:
+            if os.name == "nt":
+                import msvcrt
 
-            fh.seek(0)
-            while True:
-                try:
-                    msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
-                    break
-                except OSError:
-                    continue
-            try:
-                yield
-            finally:
                 fh.seek(0)
-                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
+                delay = 0.01
+                while True:
+                    try:
+                        msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                        break
+                    except OSError:
+                        if time.monotonic() >= deadline:
+                            raise LockTimeout(f"timed out waiting for {lock_path.name}") from None
+                        time.sleep(delay)
+                        delay = min(delay * 2, 0.25)
+                try:
+                    yield
+                finally:
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
 
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-            try:
-                yield
-            finally:
-                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+                delay = 0.01
+                while True:
+                    try:
+                        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        if time.monotonic() >= deadline:
+                            raise LockTimeout(f"timed out waiting for {lock_path.name}") from None
+                        time.sleep(delay)
+                        delay = min(delay * 2, 0.25)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    finally:
+        _THREAD_LOCK.release()
 
 
 # --- ledger signing ---------------------------------------------------------
@@ -327,17 +390,32 @@ _ENV_ALLOW = (
 )
 
 
+# Chrome's process-singleton socket path (user-data-dir + SingletonSocket) must fit a
+# Unix socket address (~104 bytes on macOS, 108 on Linux); a long TMPDIR makes the
+# CLI's profile dir blow the limit and Chrome dies before writing DevToolsActivePort.
+_TMP_BASE_MAX = 60    # longest parent TMPDIR used as-is
+CHILD_TMP_MAX = 80    # the child's TMPDIR (our per-run dir) never exceeds this
+
+
+def _short_tmp_base() -> str:
+    """A short, existing, writable base for per-run temp dirs: the parent's TMPDIR when
+    it is short, else /tmp (POSIX) or the system temp dir."""
+    parent = os.environ.get("TMPDIR") or ""
+    if parent and len(parent) <= _TMP_BASE_MAX and os.path.isdir(parent):
+        return parent
+    if os.name != "nt" and os.path.isdir("/tmp"):
+        return "/tmp"
+    return tempfile.gettempdir()
+
+
 def _scrubbed_env() -> Dict[str, str]:
     """Minimal env for the Tastecheck child — never hand it full os.environ."""
     env = {k: os.environ[k] for k in _ENV_ALLOW if os.environ.get(k)}
     env["NO_COLOR"] = "1"
-    # Chrome's process-singleton socket path (user-data-dir + SingletonSocket) is
-    # capped at ~104 chars by the kernel; a long TMPDIR makes the CLI's profile
-    # dir blow the limit and Chrome dies before writing DevToolsActivePort.
     # Pin the child to a short tmpdir unless the operator set a short one.
     tmp = env.get("TMPDIR") or ""
-    if len(tmp) > 60:
-        env["TMPDIR"] = "/tmp"
+    if len(tmp) > _TMP_BASE_MAX:
+        env["TMPDIR"] = _short_tmp_base()
     # Keep the taste profile per Hermes profile instead of ~/.tastecheck.
     env["TASTECHECK_PROFILE"] = str(_data_dir() / "profile.json")
     return env
@@ -384,6 +462,58 @@ def _kill_tree(proc: "subprocess.Popen[str]") -> None:
             pass
 
 
+KILL_WAIT_S = 5.0
+
+
+def _reap_after_kill(proc: "subprocess.Popen[str]") -> Tuple[str, str, bool]:
+    """Collect output after ``_kill_tree`` with a BOUNDED wait. A descendant that left
+    the process group (or was spawned after the snapshot) can hold stdout/stderr open;
+    then escalate once more (SIGKILL group + fresh descendant walk), close our pipe
+    ends and give up waiting. Returns (stdout, stderr, kill_complete)."""
+    try:
+        out, err = proc.communicate(timeout=KILL_WAIT_S)
+        return out or "", err or "", True
+    except subprocess.TimeoutExpired:
+        pass
+    _kill_tree(proc)
+    for pipe in (proc.stdout, proc.stderr):
+        try:
+            if pipe is not None:
+                pipe.close()
+        except Exception:
+            pass
+    try:
+        proc.wait(timeout=KILL_WAIT_S)
+    except subprocess.TimeoutExpired:
+        logger.warning("tastecheck: CLI pid %s did not exit after SIGKILL", proc.pid)
+    return "", "", False
+
+
+def _parse_json_output(out: str) -> Any:
+    """The CLI's --json document: the whole stdout, else the first line that starts a
+    JSON object (a log line containing '{' before it no longer misparses)."""
+    text = out.strip()
+    if not text:
+        return None
+    try:
+        whole = json.loads(text)
+        if isinstance(whole, (dict, list)):
+            return whole
+    except json.JSONDecodeError:
+        pass
+    offset = 0
+    for line in out.splitlines(keepends=True):
+        if line.lstrip().startswith("{"):
+            start = offset + (len(line) - len(line.lstrip()))
+            try:
+                data, _ = json.JSONDecoder().raw_decode(out[start:])
+                return data
+            except json.JSONDecodeError:
+                pass
+        offset += len(line)
+    return None
+
+
 # --- vendored CLI (shipped in this plugin; verified before every run) --------
 
 def _vendor_manifest() -> Dict[str, Any]:
@@ -410,6 +540,12 @@ def _verified_cli() -> List[str]:
             raise RuntimeError(f"vendored CLI file does not match MANIFEST.json: {rel}")
     if "bin/tastecheck.mjs" not in files:
         raise RuntimeError("vendor manifest does not list bin/tastecheck.mjs")
+    listed = {(root / rel).resolve() for rel in files}
+    for dirpath, _dirs, names in os.walk(root):
+        for name in names:
+            if (Path(dirpath) / name).resolve() not in listed:
+                rel = (Path(dirpath) / name).relative_to(root).as_posix()
+                raise RuntimeError(f"vendored CLI dir holds a file MANIFEST.json does not list: {rel}")
     return ["node", str(root / "bin" / "tastecheck.mjs")]
 
 
@@ -445,8 +581,13 @@ def run_tastecheck(args: List[str], timeout: Optional[float] = None) -> Dict[str
         logger.debug("tastecheck: CLI setup failed", exc_info=True)
         return {"ok": False, "error": f"tastecheck CLI unavailable: {exc}"}
     # The CLI's throwaway Chrome profile and output dirs go under a TMPDIR this process
-    # owns and removes after the run, so a timeout kill never strands them.
-    run_tmp = tempfile.mkdtemp(prefix="tc-")
+    # owns and removes after the run, so a timeout kill never strands them. It is
+    # created under the SHORT base (never the parent's long TMPDIR): the child's TMPDIR
+    # must stay short or Chrome's singleton socket path overflows.
+    run_tmp = tempfile.mkdtemp(prefix="tc-", dir=_short_tmp_base())
+    if len(run_tmp) > CHILD_TMP_MAX and os.name != "nt":
+        shutil.rmtree(run_tmp, ignore_errors=True)
+        run_tmp = tempfile.mkdtemp(prefix="tc-", dir="/tmp")
     env = _scrubbed_env()
     for var in ("TMPDIR", "TMP", "TEMP"):
         env[var] = run_tmp
@@ -468,11 +609,14 @@ def run_tastecheck(args: List[str], timeout: Optional[float] = None) -> Dict[str
         stdout, stderr = proc.communicate(timeout=max(1.0, limit))
     except subprocess.TimeoutExpired:
         _kill_tree(proc)
-        proc.communicate()
-        return {"ok": False, "error": "tastecheck timed out"}
+        _, _, complete = _reap_after_kill(proc)
+        msg = "tastecheck timed out"
+        if not complete:
+            msg += " (kill incomplete: a descendant kept the output pipes open)"
+        return {"ok": False, "error": msg, "execution": "timeout"}
     except BaseException:  # cancellation / interpreter shutdown: never leave browser work behind
         _kill_tree(proc)
-        proc.communicate()
+        _reap_after_kill(proc)
         raise
     finally:
         if proc.poll() is None:
@@ -487,13 +631,7 @@ def run_tastecheck(args: List[str], timeout: Optional[float] = None) -> Dict[str
     err = (stderr or "").strip()
     ok_codes = _ok_codes(args)
     res: Dict[str, Any] = {"ok": proc.returncode in ok_codes, "exit": proc.returncode}
-    data: Any = None
-    i = out.find("{")
-    if i >= 0:
-        try:
-            data, _ = json.JSONDecoder().raw_decode(out[i:])
-        except json.JSONDecodeError:
-            data = None
+    data = _parse_json_output(out)
     if data is not None:
         res["data"] = data
     else:
@@ -508,7 +646,12 @@ def run_tastecheck(args: List[str], timeout: Optional[float] = None) -> Dict[str
 # --- target resolution + confined loopback server ----------------------------
 
 RENDER_SUFFIXES = (".html", ".htm", ".xhtml")
-SOURCE_SUFFIXES = (".css", ".scss", ".sass", ".less", ".tsx", ".jsx", ".vue", ".svelte", ".astro")
+# Frontend sources: cannot be audited directly; a SHIP of a page must cover them.
+SOURCE_SUFFIXES = (".css", ".scss", ".sass", ".less", ".tsx", ".jsx", ".vue", ".svelte", ".astro",
+                   ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts")
+# Script suffixes that are frontend OR backend. They are gated (fail closed) unless the
+# completion says ``metadata.tastecheck: false`` / ``"exempt"`` (a backend-only change).
+AMBIGUOUS_SUFFIXES = frozenset({".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"})
 _SERVE_TYPES = {
     ".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8",
     ".xhtml": "application/xhtml+xml", ".css": "text/css; charset=utf-8",
@@ -844,22 +987,142 @@ def _error(res: Dict[str, Any], reason: str) -> Dict[str, Any]:
     return _set_outcome(res, AuditOutcome.ERROR, reason)
 
 
+# --- closed evidence schema (shared with the CLI's cdp-qa.mjs PROBES) ------------
+
+# Core probes whose row must be present and must not be not_run/fail for a SHIP. The
+# vendored driver's own PROBES table (required flags) is merged in at load time, so a
+# probe the CLI marks required is required here too.
+CORE_REQUIRED_PROBES = ("coldLoad", "consoleCold", "keyboard", "reflow320", "zoom400",
+                        "tapTargets", "contrast", "resources", "leaks", "templateSlop")
+PROBE_STATUSES = frozenset({"pass", "fail", "warn", "not_run", "n/a"})
+_PROBE_ROW_RE = re.compile(r"""\[\s*["'](\w+)["']\s*,\s*(true|false)\s*\]""")
+
+
+def _required_probes() -> Tuple[str, ...]:
+    names = list(CORE_REQUIRED_PROBES)
+    try:
+        src = (VENDOR_DIR / "skills" / "tastecheck-pass" / "assets" / "cdp-qa.mjs").read_text(encoding="utf-8")
+        m = re.search(r"const PROBES\s*=\s*\[(.*?)\];", src, re.S)
+        if m:
+            for name, req in _PROBE_ROW_RE.findall(m.group(1)):
+                if req == "true" and name not in names:
+                    names.append(name)
+    except OSError:
+        pass
+    return tuple(names)
+
+
+def _evidence_problem(data: Dict[str, Any], out_dir: Path) -> str:
+    """Why a SHIP claim in *data* is not acceptable ("" when it is). The verdict is
+    DERIVED from the probe rows: every required row present and run, no row failed,
+    no hold reasons, every status in the closed enum, and the evidence file the CLI
+    writes in this run's exclusive dir agrees on verdict and target."""
+    reasons = data.get("holdReasons")
+    if not isinstance(reasons, list) or not all(isinstance(r, str) for r in reasons):
+        return "evidence holdReasons is not a list of strings"
+    if reasons:
+        return "evidence says SHIP but lists hold reasons (contradictory)"
+    probes = data.get("probes")
+    if not isinstance(probes, dict) or not probes:
+        return "evidence has no probe rows"
+    for name, row in probes.items():
+        if not isinstance(row, dict) or row.get("status") not in PROBE_STATUSES:
+            return f"probe row {str(name)[:40]!r} is malformed (status must be one of {sorted(PROBE_STATUSES)})"
+        if not isinstance(row.get("evidence"), str):
+            return f"probe row {str(name)[:40]!r} carries no evidence text"
+    missing = [n for n in _required_probes() if n not in probes]
+    if missing:
+        return f"required probe row(s) missing: {', '.join(missing[:5])}"
+    failed = [n for n, row in probes.items() if row["status"] == "fail"]
+    if failed:
+        return f"evidence says SHIP but probe(s) failed: {', '.join(failed[:5])} (contradictory)"
+    unrun = [n for n in _required_probes() if probes[n]["status"] == "not_run"]
+    if unrun:
+        return f"evidence says SHIP but required probe(s) did not run: {', '.join(unrun[:5])}"
+    on_disk = _load_json(out_dir / "evidence.json", None)
+    if not isinstance(on_disk, dict):
+        return "the run's evidence.json is missing or unreadable"
+    if on_disk.get("verdict") != data.get("verdict") or on_disk.get("target") != data.get("target"):
+        return "the run's evidence.json disagrees with the CLI output"
+    return ""
+
+
+# --- source manifest (binds unserved frontend sources to the audit by content) --------
+
+SOURCE_MANIFEST_MAX = 2000
+_SOURCE_MANIFEST_BYTES = 64 * 1024 * 1024
+_SOURCE_MANIFEST_SECONDS = 5.0
+_MANIFEST_SKIP_DIRS = frozenset({"node_modules", "__pycache__", "bower_components"})
+
+
+def _snapshot_sources(root: Path) -> Dict[str, Any]:
+    """sha256 of every frontend source under *root* (no hidden dirs, no node_modules),
+    taken BEFORE the browser starts. Bounded by count, bytes and time; an incomplete
+    snapshot still binds the files it holds (others fall back to mtime)."""
+    files: Dict[str, str] = {}
+    complete = True
+    budget = _SOURCE_MANIFEST_BYTES
+    deadline = time.monotonic() + _SOURCE_MANIFEST_SECONDS
+    root = root.resolve()
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and d not in _MANIFEST_SKIP_DIRS)
+        for name in sorted(filenames):
+            if name.startswith(".") or not name.lower().endswith(SOURCE_SUFFIXES):
+                continue
+            if len(files) >= SOURCE_MANIFEST_MAX or time.monotonic() > deadline:
+                return {"files": files, "complete": False}
+            path = Path(dirpath) / name
+            try:
+                if path.is_symlink():
+                    continue
+                size = path.stat().st_size
+            except OSError:
+                continue
+            if size > budget:
+                complete = False
+                continue
+            digest = _file_sha256(path)
+            if digest:
+                files[str(path)] = digest
+                budget -= size
+    return {"files": files, "complete": complete}
+
+
+def _write_manifest(out_dir: Path, manifest: Dict[str, Any]) -> Tuple[str, str]:
+    path = out_dir / "source-manifest.json"
+    body = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    path.write_bytes(body)
+    return str(path), hashlib.sha256(body).hexdigest()
+
+
 def audit(target: str, source: str = "tool", serve_root: Optional[Path] = None) -> Dict[str, Any]:
     """Run one audit in its own exclusive evidence dir and record the outcome in the
-    ledger (the ONLY ledger writer). Fail closed: SHIP only when the CLI exited 0 and
-    evidence for *this* target says SHIP and the audited bytes did not change while the
-    audit ran; every other outcome is HOLD to the caller. A cold-start Chrome can miss
-    the CLI's 20 s DevToolsActivePort probe; that one transient is retried once inside
-    the same overall deadline."""
+    ledger (the ONLY ledger writer). Fail closed: SHIP only when the CLI exited 0, the
+    evidence for *this* target passes the closed schema, the audited bytes did not
+    change while the audit ran, AND the SHIP was recorded; every other outcome is HOLD
+    to the caller. The returned outcome is the one the ledger holds. A cold-start
+    Chrome can miss the CLI's 20 s DevToolsActivePort probe; that one transient is
+    retried once inside the same overall deadline.
+
+    Besides ``outcome`` the result carries three separate states: ``execution``
+    (completed | timeout | failed), ``evidence`` (valid | invalid | missing) and
+    ``persistence`` (recorded | failed)."""
     tgt = _resolve_target(target, serve_root)  # ValueError: nothing ran, nothing recorded
     root = _data_dir() / "audits"
     root.mkdir(parents=True, exist_ok=True)
     budget = float(_cfg("timeout_seconds"))
     deadline = time.monotonic() + budget
-    started_at = int(time.time())
+    started_at = time.time()  # float: sub-second edits are not truncated into false holds
+    workspace = str(_agent_cwd().resolve())
     local = not _is_url(tgt)
     page = Path(tgt) if local else None
     before = _file_sha256(page) if page else None
+    sources = None
+    if page is not None and source != "roll-audit":
+        try:
+            sources = _snapshot_sources(serve_root or _agent_cwd())
+        except Exception:
+            logger.warning("tastecheck: source snapshot failed; unserved sources fall back to mtime", exc_info=True)
     served: Dict[str, str] = {}
     binding_problem = ""
     res: Dict[str, Any] = {}
@@ -894,24 +1157,43 @@ def audit(target: str, source: str = "tool", serve_root: Optional[Path] = None) 
         if before is None or after != before or served.get(str(page)) != before:
             res.pop("data", None)
             _error(res, f"{page.name} changed while it was being audited (or was not the page served); re-run the audit")
+    manifest_ref = None
+    if sources is not None and audit_outcome(res) is AuditOutcome.SHIP:
+        try:
+            manifest_ref = _write_manifest(out_dir, sources)
+        except OSError:
+            logger.warning("tastecheck: could not write the source manifest", exc_info=True)
     try:
-        record_verdict(tgt, res, source=source, served=served if page else None,
-                       expected_sha=before, started_at=started_at)
-    except Exception as exc:  # the verdict stands; a ledger failure must be visible
+        entry = record_verdict(tgt, res, source=source, served=served if page else None,
+                               expected_sha=before, started_at=started_at, workspace=workspace,
+                               source_manifest=manifest_ref)
+        res["persistence"] = "recorded"
+        stored = parse_outcome(entry.get("verdict"))
+        if stored is not audit_outcome(res) and stored is AuditOutcome.ERROR:
+            # The recorder downgraded the SHIP (the artifact changed at commit time):
+            # return what the ledger holds, never the stale SHIP.
+            res.pop("data", None)
+            _error(res, entry.get("error") or "the verdict changed while it was being recorded")
+    except Exception as exc:  # a ledger failure must be visible and must not SHIP
         logger.warning("tastecheck: recording the verdict failed: %s", exc)
         res["ledger_error"] = f"{type(exc).__name__}: {exc}"
+        res["persistence"] = "failed"
         if source != "roll-audit":
             # A lost verdict (above all a lost HOLD) must not let an older SHIP release
-            # the gate: latch a veto for this target until a later audit records.
-            _latch(tgt)
+            # the gate: latch a veto for this target until a later SHIP/HOLD records.
+            _latch(tgt, workspace)
+        if audit_outcome(res) is AuditOutcome.SHIP:
+            _error(res, "the SHIP could not be recorded in the verdict ledger; re-run the audit")
     return res
 
 
 def _finish_audit(res: Dict[str, Any], tgt: str, out_dir: Path, root: Path,
                   exit_code: Optional[int]) -> Dict[str, Any]:
     """Apply the fail-closed verdict boundary to one completed CLI run."""
+    res.setdefault("execution", "completed" if exit_code in (0, 1) else "failed")
     if exit_code not in (0, 1):
         res.pop("data", None)  # tool/process failure: never trust any evidence
+        res["evidence"] = "missing"
         _prune_audits(root)
         return _error(res, res.get("error") or res.get("stderr") or f"tastecheck exit {exit_code}")
     if not isinstance(res.get("data"), dict):
@@ -922,14 +1204,26 @@ def _finish_audit(res: Dict[str, Any], tgt: str, out_dir: Path, root: Path,
     if not isinstance(data, dict):
         # No valid evidence for THIS run is HOLD, even when the CLI exited 0.
         res.pop("data", None)
+        res["evidence"] = "missing"
         _error(res, "no valid audit evidence for this run; fail closed")
     elif data.get("target") != tgt:
         # Evidence must carry THIS run's target identity; missing or foreign is HOLD.
         res.pop("data", None)
-        _error(res, f"evidence target {str(data.get('target'))[:200]!r} does not match {tgt!r}")
+        res["evidence"] = "invalid"
+        _error(res, f"evidence target {_sanitize_url(str(data.get('target')))[:200]!r} does not match "
+                    f"{_sanitize_url(tgt)!r}")
     elif data.get("verdict") == "SHIP" and exit_code == 0:
-        _ship(res)
+        problem = _evidence_problem(data, out_dir)
+        if problem:
+            res.pop("data", None)
+            res["evidence"] = "invalid"
+            _error(res, f"{problem}; fail closed")
+        else:
+            res["evidence"] = "valid"
+            _ship(res)
     else:
+        # HOLD (or a SHIP string with a HOLD exit code) is always accepted as HOLD.
+        res["evidence"] = "valid" if data.get("verdict") in ("SHIP", "HOLD") else "invalid"
         _held(res)
     _prune_audits(root)
     return res
@@ -942,8 +1236,29 @@ def profile(action: str = "show") -> Dict[str, Any]:
     return run_tastecheck(["profile", action])
 
 
+def _plugin_version() -> str:
+    try:
+        m = re.search(r'^version:\s*"?([^"\n]+)"?\s*$', (PLUGIN_DIR / "plugin.yaml").read_text(encoding="utf-8"), re.M)
+        return m.group(1).strip() if m else "unknown"
+    except OSError:
+        return "unknown"
+
+
+def build_identity() -> Dict[str, Any]:
+    """Which build is running: plugin version, vendor-manifest digest, driver digest."""
+    driver = VENDOR_DIR / "skills" / "tastecheck-pass" / "assets" / "cdp-qa.mjs"
+    return {
+        "plugin_version": _plugin_version(),
+        "vendor_manifest_sha256": _file_sha256(VENDOR_MANIFEST),
+        "driver_sha256": _file_sha256(driver),
+        "cli_override": bool(str(_cfg("tastecheck_command") or "").strip()),
+    }
+
+
 def version() -> Dict[str, Any]:
-    return run_tastecheck(["--version"])
+    res = run_tastecheck(["--version"])
+    res["plugin"] = build_identity()
+    return res
 
 
 # --- ledger -----------------------------------------------------------------
@@ -1005,36 +1320,96 @@ def _payload_verdict(payload: Dict[str, Any]) -> AuditOutcome:
     return parsed if parsed is not None else AuditOutcome.ERROR
 
 
+# --- URL identity: keyed fingerprint for matching, sanitized copy for display ------
+
+def _sanitize_url(u: Any) -> str:
+    """scheme://host[:port]/path — userinfo, query and fragment removed. Anything that
+    is not an http(s) URL is returned unchanged (as a string)."""
+    s = str(u if u is not None else "")
+    if not _is_url(s):
+        return s
+    try:
+        parts = urlsplit(s)
+        host = parts.hostname or ""
+        if ":" in host:
+            host = f"[{host}]"
+        port = f":{parts.port}" if parts.port else ""
+        return f"{parts.scheme.lower()}://{host}{port}{parts.path}"
+    except ValueError:
+        return re.sub(r"[?#].*$", "", re.sub(r"//[^/@]*@", "//", s))
+
+
+_URL_IN_TEXT_RE = re.compile(r"https?://[^\s'\"`<>]+", re.IGNORECASE)
+
+
+def _sanitize_urls_in_text(text: Any) -> str:
+    return _URL_IN_TEXT_RE.sub(lambda m: _sanitize_url(m.group(0)), str(text))
+
+
+def _target_fp(url: str) -> str:
+    """Keyed fingerprint of an exact URL (secrets in it never reach the ledger in clear)."""
+    return hmac.new(_ledger_key(), b"target-url\x00" + url.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _target_identity(target: str) -> str:
+    return f"url:{_target_fp(target)}" if _is_url(target) else str(target)
+
+
+def _entry_matches(entry: Dict[str, Any], target: str) -> bool:
+    """Does a ledger entry bind *target* (already normalized)? URLs match on the keyed
+    fingerprint (legacy entries without one: exact string); files on the path."""
+    if _is_url(target):
+        fp = entry.get("target_fp")
+        if isinstance(fp, str):
+            return hmac.compare_digest(fp, _target_fp(target))
+        return entry.get("target") == target
+    return _norm_target(entry.get("target")) == target
+
+
+def _entry_identity(entry: Dict[str, Any]) -> str:
+    fp = entry.get("target_fp")
+    return f"url:{fp}" if isinstance(fp, str) else str(entry.get("target"))
+
+
 def record_verdict(target: str, payload: Dict[str, Any], source: str = "tool", *,
                    served: Optional[Dict[str, str]] = None, expected_sha: Optional[str] = None,
-                   started_at: Optional[int] = None) -> Dict[str, Any]:
-    """Append one signed verdict entry to the ledger. Called by ``audit()`` (every
-    surface: tool, slash, roll-audit), never by a post-hoc hook.
+                   started_at: Optional[float] = None, workspace: Optional[str] = None,
+                   source_manifest: Optional[Tuple[str, str]] = None) -> Dict[str, Any]:
+    """Append one signed verdict entry to the ledger and update the gate latch IN THE
+    SAME locked transaction. Called by ``audit()`` (every surface: tool, slash,
+    roll-audit), never by a post-hoc hook.
 
     ``verdict`` is SHIP / HOLD / ERROR: a tool failure, identity mismatch or an
     artifact that changed during the audit is ERROR, which the gate ignores (it neither
-    supersedes an earlier SHIP nor releases anything). Local targets carry
-    ``target_sha256`` (pre-launch digest when known) and ``served`` (sha256 of every
-    file the loopback server sent). The ledger stores no page content."""
+    supersedes an earlier SHIP nor releases anything) and which NEVER clears the latch:
+    only a recorded SHIP or HOLD for the same (workspace, target) does (the rule proved
+    in verification/lean). Local targets carry ``target_sha256`` (pre-launch digest when
+    known) and ``served`` (sha256 of every file the loopback server sent). URL targets
+    are stored sanitized (no userinfo/query/fragment) plus a keyed fingerprint of the
+    exact URL. The ledger stores no page content."""
     data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
     verdict = _payload_verdict(payload)
     tgt = _norm_target(str(target))
-    tgt_raw = str(target)[:300]  # display copy only; identity is the full ``target``
-    now = int(time.time())
+    ws = workspace or str(_agent_cwd().resolve())
+    now = time.time()
+    reasons = data.get("holdReasons")
+    reasons = reasons if isinstance(reasons, list) else ([reasons] if reasons else [])
     entry: Dict[str, Any] = {
-        "ts": now,
-        "started_at": int(started_at) if started_at else now,
-        "target": tgt,
-        "target_raw": tgt_raw,
+        "ts": int(now),
+        "started_at": float(started_at) if started_at else now,
+        "target": _sanitize_url(tgt) if _is_url(tgt) else tgt,
+        "target_display": _sanitize_url(str(target))[:300],
         "kind": "url" if _is_url(tgt) else "file",
         "verdict": verdict.value,
-        "hold_reasons": [str(r)[:200] for r in (data.get("holdReasons") or [])][:10],
+        "hold_reasons": [_sanitize_urls_in_text(r)[:200] for r in reasons][:10],
         "evidence_dir": payload.get("evidence_dir"),
         "source": source,
-        "workspace": str(_agent_cwd().resolve()),
+        "workspace": ws,
     }
+    if entry["kind"] == "url":
+        entry["target_fp"] = _target_fp(tgt)
     if verdict is AuditOutcome.ERROR and payload.get("error"):
-        entry["error"] = str(payload.get("error"))[:200]
+        entry["error"] = _sanitize_urls_in_text(payload.get("error"))[:200]
     if entry["kind"] == "file":
         current = _file_sha256(Path(tgt))
         digest = expected_sha or current
@@ -1045,24 +1420,38 @@ def record_verdict(target: str, payload: Dict[str, Any], source: str = "tool", *
             entry["error"] = "artifact changed during the audit"
         if served is not None:
             entry["served"] = dict(list(served.items())[:SERVED_MAX])
+        if source_manifest is not None:
+            entry["source_manifest"], entry["source_manifest_sha256"] = source_manifest
     path = _ledger_path()
     with _locked(path):
         try:
             ledger = _read_ledger()
         except LedgerUnreadable as exc:
-            backup = path.with_name(f"{path.name}.corrupt-{now}")
+            backup = path.with_name(f"{path.name}.corrupt-{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}")
             try:
                 os.replace(path, backup)
             except OSError:
                 pass
             logger.warning("tastecheck: verdict ledger was unreadable (%s); moved it to %s and started a new one",
                            exc, backup.name)
+            _prune_corrupt(path)
             ledger = []
         ledger.append(_sign_entry(entry))
         _save_json(path, _evict(ledger))
-    if source != "roll-audit":
-        _unlatch(tgt)
+        if source != "roll-audit" and entry["verdict"] in GATE_VERDICTS:
+            # Same transaction: a recorded SHIP/HOLD supersedes the lost verdict. ERROR
+            # (and anything else) keeps the latch held.
+            _clear_latch_locked(tgt, ws)
     return entry
+
+
+def _prune_corrupt(path: Path, keep: int = 5) -> None:
+    try:
+        olds = sorted(path.parent.glob(f"{path.name}.corrupt-*"), key=lambda f: f.stat().st_mtime)
+        for f in olds[:-keep]:
+            f.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("tastecheck: could not prune old ledger backups", exc_info=True)
 
 
 def _evict(ledger: List[Any]) -> List[Any]:
@@ -1088,47 +1477,109 @@ def _evict(ledger: List[Any]) -> List[Any]:
 
 # --- gate latch ---------------------------------------------------------------
 # When a verdict cannot be written, the gate must not fall back to an older SHIP for
-# the same target. The latch lives in memory (this process) AND on disk (best effort,
-# for other processes), keyed by target with the workspace it was audited from.
+# the same target. The latch is keyed by (workspace, target identity), lives in memory
+# (this process) AND on disk (other processes), and every disk update happens under
+# the ledger's cross-process lock. Only a recorded SHIP or HOLD for the same key
+# clears it; ERROR never does. Unreadable latch data holds the gate (fail closed).
 
-_LATCH: Dict[str, str] = {}
+LATCH_VERSION = 2
+_LATCH: Dict[str, Dict[str, Any]] = {}
+
+
+class LatchUnreadable(RuntimeError):
+    pass
 
 
 def _latch_path() -> Path:
     return _data_dir() / "gate_latch.json"
 
 
-def _latch(target: str) -> None:
-    ws = str(_agent_cwd().resolve())
-    _LATCH[target] = ws
-    try:
-        data = _load_json(_latch_path(), {})
-        data = data if isinstance(data, dict) else {}
-        data[target] = ws
-        _save_json(_latch_path(), data)
-    except Exception:
-        logger.warning("tastecheck: could not persist the gate latch; it holds for this process only")
+def _latch_key(target: str, workspace: str) -> str:
+    return f"{workspace}\n{_target_identity(target)}"
 
 
-def _unlatch(target: str) -> None:
-    _LATCH.pop(target, None)
+def _read_latch() -> Dict[str, Dict[str, Any]]:
+    """Latch entries keyed by ``workspace\nidentity``. Raises LatchUnreadable on any
+    malformed data (the gate then stays held)."""
+    path = _latch_path()
+    if not path.exists():
+        return {}
     try:
-        path = _latch_path()
-        data = _load_json(path, {})
-        if isinstance(data, dict) and target in data:
-            data.pop(target, None)
-            _save_json(path, data)
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise LatchUnreadable(f"{type(exc).__name__}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise LatchUnreadable("latch file is not an object")
+    if "version" not in data:  # v1 (0.2.0): {target: workspace}
+        out = {}
+        for t, ws in data.items():
+            if not isinstance(t, str) or not isinstance(ws, str):
+                raise LatchUnreadable("legacy latch entry is malformed")
+            out[_latch_key(t, ws)] = {"workspace": ws, "target": _sanitize_url(t)[:300], "since": 0}
+        return out
+    entries = data.get("entries")
+    if data.get("version") != LATCH_VERSION or not isinstance(entries, dict):
+        raise LatchUnreadable("unknown latch format")
+    for k, v in entries.items():
+        if not (isinstance(k, str) and isinstance(v, dict) and isinstance(v.get("workspace"), str)
+                and isinstance(v.get("target"), str)):
+            raise LatchUnreadable("latch entry is malformed")
+    return entries
+
+
+def _write_latch(entries: Dict[str, Dict[str, Any]]) -> None:
+    _save_json(_latch_path(), {"version": LATCH_VERSION, "entries": entries})
+
+
+def _latch(target: str, workspace: Optional[str] = None) -> None:
+    ws = workspace or str(_agent_cwd().resolve())
+    key = _latch_key(target, ws)
+    rec = {"workspace": ws, "target": _sanitize_url(target)[:300], "since": time.time()}
+    _LATCH[key] = rec
+    try:
+        with _locked(_ledger_path()):
+            entries = _read_latch()
+            entries[key] = rec
+            _write_latch(entries)
+    except LatchUnreadable:
+        logger.warning("tastecheck: the gate latch file is unreadable; the gate stays held for every target")
     except Exception:
-        logger.debug("tastecheck: could not clear the gate latch", exc_info=True)
+        logger.warning("tastecheck: could not persist the gate latch; it holds for this process only",
+                       exc_info=True)
+
+
+def _clear_latch_locked(target: str, workspace: str) -> None:
+    """Clear one (workspace, target) latch. The caller HOLDS the ledger lock and has
+    just recorded a SHIP or HOLD for this key."""
+    key = _latch_key(target, workspace)
+    _LATCH.pop(key, None)
+    try:
+        entries = _read_latch()
+    except LatchUnreadable:
+        logger.warning("tastecheck: the gate latch file is unreadable; it was left in place and keeps the "
+                       "gate held (move %s aside to reset it)", _latch_path().name)
+        return
+    if key in entries:
+        entries.pop(key)
+        _write_latch(entries)
+
+
+def _latch_state(workspace: str) -> Tuple[List[str], str]:
+    """(latched display targets in *workspace*, problem). A non-empty problem means the
+    latch could not be read: the gate holds everything."""
+    merged: Dict[str, Dict[str, Any]] = {}
+    problem = ""
+    try:
+        merged.update(_read_latch())
+    except LatchUnreadable as exc:
+        problem = (f"the gate latch ({_latch_path().name} in the plugin data dir) is unreadable ({exc}); "
+                   "the gate stays held until it is repaired or moved aside (fail closed)")
+    merged.update(_LATCH)
+    return [str(v.get("target")) for v in merged.values() if v.get("workspace") == workspace], problem
 
 
 def _latched_targets(workspace: str) -> List[str]:
-    merged: Dict[str, str] = {}
-    disk = _load_json(_latch_path(), {})
-    if isinstance(disk, dict):
-        merged.update({str(k): str(v) for k, v in disk.items()})
-    merged.update(_LATCH)
-    return [t for t, ws in merged.items() if ws == workspace]
+    return _latch_state(workspace)[0]
 
 
 # --- hooks ------------------------------------------------------------------
@@ -1223,8 +1674,10 @@ def _resolve_kanban_task_id(args: Optional[Dict[str, Any]], hook_kw: Optional[Di
     candidates: List[str] = []
     if isinstance(args, dict):
         a = args.get("task_id")
-        if isinstance(a, str):
-            candidates.append(a.strip())
+        if isinstance(a, str) and a.strip():
+            # An explicit id names THE card; a malformed one never falls back to
+            # another card (the hook id or HERMES_KANBAN_TASK could be a different one).
+            return a.strip() if _KANBAN_TASK_ID_RE.match(a.strip()) else ""
     if isinstance(hook_kw, dict):
         h = hook_kw.get("task_id")
         if isinstance(h, str):
@@ -1238,27 +1691,58 @@ def _resolve_kanban_task_id(args: Optional[Dict[str, Any]], hook_kw: Optional[Di
     return ""
 
 
-def _strings(node: Any) -> List[str]:
+# Documented object shapes for one artifact: {"path": ...}, {"file": ...}, {"url": ...}.
+_ARTIFACT_OBJ_KEYS = ("path", "file", "url", "target", "href", "src")
+
+
+def _collect(node: Any, out: List[str], unparsed: List[str]) -> None:
+    """Artifact strings in *node*: strings, lists, and objects carrying one of the
+    documented keys. Anything else non-empty is recorded as unparsed (the completion
+    is then INDETERMINATE and held, never silently released)."""
+    if node is None or node is False or node == "" or node == [] or node == {}:
+        return
     if isinstance(node, str):
-        return [node]
-    if isinstance(node, list):
-        return [s for v in node for s in _strings(v)]
-    return []
+        out.append(node)
+    elif isinstance(node, (list, tuple)):
+        for v in node:
+            _collect(v, out, unparsed)
+    elif isinstance(node, dict):
+        found = False
+        for k in _ARTIFACT_OBJ_KEYS:
+            v = node.get(k)
+            if isinstance(v, (str, list)) and v:
+                _collect(v, out, unparsed)
+                found = True
+        if not found:
+            unparsed.append(json.dumps(node, ensure_ascii=False, default=str)[:60])
+    else:
+        unparsed.append(repr(node)[:60])
 
 
-def _declared_targets(args: Dict[str, Any]) -> Tuple[List[str], List[str]]:
-    """(renderable, sources) the completion DECLARES in structured fields.
+def _strings(node: Any) -> List[str]:
+    out: List[str] = []
+    _collect(node, out, [])
+    return out
+
+
+def _declared_artifacts(args: Dict[str, Any]) -> Tuple[List[str], List[str], List[str]]:
+    """(renderable, sources, unparsed) the completion DECLARES in structured fields.
 
     renderable: http(s) URLs, .html/.htm/.xhtml files, directories with index.html —
                 each needs its own fresh SHIP.
-    sources:    .css/.scss/.tsx/.jsx/.vue/.svelte/.astro/... — cannot be audited
-                directly; they must be covered by a SHIP of a page in this workspace.
+    sources:    .css/.scss/.tsx/.jsx/.vue/.svelte/.astro/.js/.mjs/.ts/... — cannot be
+                audited directly; they must be covered by a SHIP of a page in this
+                workspace. Ambiguous script suffixes (.js/.mjs/.ts...) are dropped only
+                when the completion says ``metadata.tastecheck: false`` / ``"exempt"``.
+    unparsed:   non-empty artifact values the gate cannot read (fail closed).
     Anything else (README.md, server.py, ...) is not frontend and is ignored."""
     md = args.get("metadata") if isinstance(args.get("metadata"), dict) else {}
     raw: List[str] = []
+    unparsed: List[str] = []
     for holder, keys in ((args, _ARG_TARGET_KEYS), (md, _META_TARGET_KEYS)):
         for k in keys:
-            raw.extend(_strings(holder.get(k)))
+            _collect(holder.get(k), raw, unparsed)
+    exempt_scripts = _payload_flag_value(args) is False
     renderable: List[str] = []
     sources: List[str] = []
     for s in (x.strip() for x in raw):
@@ -1274,36 +1758,75 @@ def _declared_targets(args: Dict[str, Any]) -> Tuple[List[str], List[str]]:
         if suffix in RENDER_SUFFIXES:
             renderable.append(norm)
         elif suffix in SOURCE_SUFFIXES:
+            if suffix in AMBIGUOUS_SUFFIXES and exempt_scripts:
+                continue
             sources.append(norm)
-    return list(dict.fromkeys(renderable)), list(dict.fromkeys(sources))
+    return list(dict.fromkeys(renderable)), list(dict.fromkeys(sources)), unparsed
 
 
-def _payload_flag(args: Dict[str, Any]) -> bool:
+def _declared_targets(args: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    renderable, sources, _ = _declared_artifacts(args)
+    return renderable, sources
+
+
+def _payload_flag_value(args: Dict[str, Any]) -> Optional[bool]:
+    """metadata.tastecheck / metadata.frontend: True (gate), False (explicitly exempt),
+    None (unset)."""
     md = args.get("metadata") if isinstance(args.get("metadata"), dict) else {}
+    seen_false = False
     for k in ("tastecheck", "frontend"):
         v = md.get(k)
         if v is True or (isinstance(v, str) and v.strip().lower() in {"required", "gate", "true", "yes", "on"}):
             return True
-    return False
+        if v is False or (isinstance(v, str) and v.strip().lower() in {"exempt", "false", "no", "off", "backend"}):
+            seen_false = True
+    return False if seen_false else None
 
 
-def _task_marker(task_id: str, board: Optional[str]) -> Optional[str]:
+def _payload_flag(args: Dict[str, Any]) -> bool:
+    return _payload_flag_value(args) is True
+
+
+class GateClass(str, Enum):
+    """How one completion is classified. INDETERMINATE is held (fail closed)."""
+
+    REQUIRED = "required"
+    EXEMPT = "exempt"
+    INDETERMINATE = "indeterminate"
+
+
+def _hermes_present() -> bool:
+    try:
+        import importlib.util
+
+        return "hermes_cli" in sys.modules or importlib.util.find_spec("hermes_cli") is not None
+    except Exception:
+        return True  # cannot tell: assume a real runtime (fail closed)
+
+
+def _task_marker(task_id: str, board: Optional[str]) -> Tuple[GateClass, str]:
     """Card opt-in, read-only: the card carries the tastecheck skill or a
     ``tastecheck: required`` body line. Opens the board DB with ``mode=ro`` on the
-    board the completion targets (``args.board``, else the current board)."""
+    board the completion targets (``args.board``, else the current board). A card that
+    cannot be read (kanban module broken inside a Hermes runtime, query error) is
+    INDETERMINATE, never silently exempt."""
     tid = str(task_id or "").strip()
     if not _KANBAN_TASK_ID_RE.match(tid):
-        return None
+        return GateClass.EXEMPT, ""
     try:
         import sqlite3
 
         from hermes_cli import kanban_db
     except ImportError:
-        return None  # no kanban in this runtime: nothing to read, nothing to veto
+        if _hermes_present():
+            return GateClass.INDETERMINATE, f"card {tid}: the Hermes kanban module could not be imported (fail closed)"
+        return GateClass.EXEMPT, ""  # no Hermes/kanban in this runtime: no card exists to read
     try:
         db_path = Path(kanban_db.kanban_db_path(board or None)).resolve()
         if not db_path.is_file():
-            return None
+            # No board file means no card: the completion tool resolves the same path
+            # and cannot complete a card there either (same as an unknown task id).
+            return GateClass.EXEMPT, ""
         conn = sqlite3.connect(f"{db_path.as_uri()}?mode=ro", uri=True, timeout=5)
         try:
             conn.row_factory = sqlite3.Row
@@ -1311,37 +1834,46 @@ def _task_marker(task_id: str, board: Optional[str]) -> Optional[str]:
         finally:
             conn.close()
     except Exception:
-        # An unreadable board must not silently release a gated card: treat the
-        # completion as frontend work, so it needs a fresh SHIP (fail closed).
-        logger.debug("tastecheck: kanban card lookup failed", exc_info=True)
-        return f"card {tid} could not be read from its board (fail closed)"
+        logger.warning("tastecheck: kanban card lookup failed", exc_info=True)
+        return GateClass.INDETERMINATE, f"card {tid} could not be read from its board (fail closed)"
     if task is None:
-        return None
+        return GateClass.EXEMPT, ""
     skills = getattr(task, "skills", None) or []
     if isinstance(skills, str):
         skills = [skills]
     if any(str(s).strip().lower() in _CARD_MARKER_SKILLS for s in skills):
-        return f"card {tid} carries the tastecheck skill"
+        return GateClass.REQUIRED, f"card {tid} carries the tastecheck skill"
     if _CARD_MARKER_RE.search(str(getattr(task, "body", "") or "")):
-        return f"card {tid} is marked 'tastecheck: required'"
-    return None
+        return GateClass.REQUIRED, f"card {tid} is marked 'tastecheck: required'"
+    return GateClass.EXEMPT, ""
 
 
-def _frontend_claim_reason(args: Dict[str, Any], hook_kw: Optional[Dict[str, Any]] = None) -> Optional[str]:
-    """Why this completion is gated, or None. Only DECLARED frontend work counts:
-    structured artifact fields naming pages/frontend sources, an explicit
+def _classify_completion(args: Dict[str, Any], hook_kw: Optional[Dict[str, Any]] = None) -> Tuple[GateClass, str]:
+    """REQUIRED / EXEMPT / INDETERMINATE with the reason. Only DECLARED frontend work
+    counts: structured artifact fields naming pages/frontend sources, an explicit
     ``metadata.tastecheck``/``metadata.frontend`` flag, or a card marker. Words in the
-    summary, words in dict keys and words on the card never veto anything."""
-    renderable, sources = _declared_targets(args)
+    summary, words in dict keys and words on the card never veto anything; artifact
+    values the gate cannot parse never release anything."""
+    renderable, sources, unparsed = _declared_artifacts(args)
+    if unparsed:
+        return GateClass.INDETERMINATE, (
+            f"the completion declares artifact value(s) the gate cannot read ({unparsed[0]}); declare each "
+            "artifact as a path/URL string or an object with a \"path\" or \"url\" key")
     if renderable or sources:
-        return "the completion declares frontend artifacts"
+        return GateClass.REQUIRED, "the completion declares frontend artifacts"
     if _payload_flag(args):
-        return "the completion sets metadata.tastecheck/frontend"
+        return GateClass.REQUIRED, "the completion sets metadata.tastecheck/frontend"
     tid = _resolve_kanban_task_id(args, hook_kw)
     if tid:
         board = args.get("board") if isinstance(args.get("board"), str) else None
         return _task_marker(tid, board)
-    return None
+    return GateClass.EXEMPT, ""
+
+
+def _frontend_claim_reason(args: Dict[str, Any], hook_kw: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    """Why this completion is gated (REQUIRED or INDETERMINATE), or None when exempt."""
+    cls, why = _classify_completion(args, hook_kw)
+    return None if cls is GateClass.EXEMPT else why
 
 
 def _target_label(t: str) -> str:
@@ -1402,7 +1934,7 @@ def _validate_ship(entry: Dict[str, Any]) -> Tuple[bool, str]:
 
 def _latest_for(entries: List[Dict[str, Any]], target: str, workspace: str) -> Tuple[Optional[Dict[str, Any]], str]:
     """Latest fresh entry for one target identity, or (None, why)."""
-    matching = [e for e in entries if _norm_target(e.get("target")) == target]
+    matching = [e for e in entries if _entry_matches(e, target)]
     if _is_url(target):
         matching = [e for e in matching if e.get("workspace") == workspace]
     if not matching:
@@ -1450,7 +1982,7 @@ def _workspace_ships(entries: List[Dict[str, Any]], workspace: str) -> Tuple[Lis
     latest: Dict[str, Dict[str, Any]] = {}
     for e in sorted(scoped, key=lambda e: float(e["ts"])):
         if _is_fresh(e, now):
-            latest[str(e.get("target"))] = e
+            latest[_entry_identity(e)] = e
     if not latest:
         return [], "the only matching verdict(s) are stale (older than the gate TTL)"
     ships: List[Dict[str, Any]] = []
@@ -1470,33 +2002,66 @@ def _workspace_ships(entries: List[Dict[str, Any]], workspace: str) -> Tuple[Lis
     return ships, ""
 
 
+def _manifest_files(entry: Dict[str, Any]) -> Optional[Dict[str, str]]:
+    """The source manifest a SHIP recorded, verified against the digest in the SIGNED
+    entry; None when absent, pruned or tampered with."""
+    path, want = entry.get("source_manifest"), entry.get("source_manifest_sha256")
+    if not (isinstance(path, str) and isinstance(want, str)):
+        return None
+    try:
+        body = Path(path).read_bytes()
+    except OSError:
+        return None
+    if not hmac.compare_digest(hashlib.sha256(body).hexdigest(), want):
+        return None
+    try:
+        files = json.loads(body).get("files")
+    except Exception:
+        return None
+    return files if isinstance(files, dict) else None
+
+
 def _sources_covered(sources: List[str], ships: List[Dict[str, Any]],
                      workspace: Optional[str] = None) -> Tuple[bool, str]:
-    """Each declared frontend source must be covered by a valid SHIP: served during that
-    audit with the same bytes, or (not served — e.g. compiled .tsx) last modified no
-    later than the audit started. A source that is missing, or that lives outside the
-    session workspace, is never covered (fail closed)."""
+    """Each declared frontend source must be covered by a valid SHIP, by CONTENT when
+    possible: served during that audit with the same bytes, or (not served — e.g.
+    compiled .tsx) listed with the same bytes in the source manifest the audit
+    snapshotted before the browser started. Only when no manifest holds the file does
+    the timestamp fallback apply: last modified before the audit started (sub-second
+    precision). A source that is missing, or that lives outside the session workspace,
+    is never covered (fail closed)."""
     ws = Path(workspace or str(_agent_cwd().resolve()))
+    manifests = [(e, _manifest_files(e)) for e in ships]
     for s in sources:
         p = Path(s)
         if not p.is_file():
             return False, f"{_target_label(s)}: declared source is missing or not a file (fail closed)"
         if not _inside(p, ws):
             return False, f"{_target_label(s)}: declared source is outside this workspace (fail closed)"
+        current = _file_sha256(p)
         served_by = [e for e in ships if isinstance(e.get("served"), dict) and s in e["served"]]
         if served_by:
-            current = _file_sha256(p)
             if not any(e["served"][s] == current for e in served_by):
                 return False, f"{_target_label(s)}: changed after the SHIP audit that loaded it"
             continue
         if not ships:
             return False, f"{_target_label(s)}: no fresh SHIP in this workspace covers it"
+        listed = [m[s] for _, m in manifests if m is not None and s in m]
+        if listed:
+            if current is None or current not in listed:
+                return False, f"{_target_label(s)}: edited after the latest SHIP audit (content differs)"
+            continue
         try:
-            mtime = p.stat().st_mtime
+            mtime = p.stat().st_mtime_ns / 1e9
         except OSError:
             return False, f"{_target_label(s)}: unreadable (fail closed)"
-        newest_audit = max(float(e.get("started_at") or e["ts"]) for e in ships)
-        if mtime > newest_audit + 1:
+
+        def start(e: Dict[str, Any]) -> float:
+            st = e.get("started_at") or e["ts"]
+            # Legacy whole-second starts were truncated down: allow that second.
+            return float(st) + (1.0 if isinstance(st, int) else 0.0)
+
+        if mtime > max(start(e) for e in ships):
             return False, f"{_target_label(s)}: edited after the latest SHIP audit"
     return True, ""
 
@@ -1504,7 +2069,9 @@ def _sources_covered(sources: List[str], ships: List[Dict[str, Any]],
 def _eligible_ship(args: Dict[str, Any], _ttl: Any = None) -> Tuple[bool, str]:
     """Release only when every declared surface is covered. Fail closed."""
     workspace = str(_agent_cwd().resolve())
-    latched = _latched_targets(workspace)
+    latched, problem = _latch_state(workspace)
+    if problem:
+        return False, problem
     if latched:
         return False, (f"{_target_label(latched[0])}: an audit verdict could not be written to the "
                        "ledger; re-run the audit so it records (fail closed)")
@@ -1535,26 +2102,32 @@ def _on_pre_tool(tool_name: str = "", args: Optional[Dict[str, Any]] = None,
                  **hook_kw: Any) -> Optional[Dict[str, str]]:
     """Hard pre-completion gate (Hermes ``pre_tool_call``; veto contract
     ``{"action": "block", "message"}`` — the message becomes the tool result).
-    Fail closed: once the call is identified as declared frontend work, any gate error
-    also blocks."""
-    claim: Optional[str] = None
+    Fail closed: an INDETERMINATE completion is held, and once a completion-class call
+    is being classified, any gate error also blocks."""
     try:
-        if not _cfg("gate_completions") or tool_name not in _COMPLETION_TOOLS:
+        if tool_name not in _COMPLETION_TOOLS:
+            return None
+        if not _cfg("gate_completions"):
             return None
         if not isinstance(args, dict):
             return None
-        claim = _frontend_claim_reason(args, hook_kw)
-        if claim is None:
+    except Exception:
+        logger.warning("tastecheck: pre_tool_call setup failed", exc_info=True)
+        return {"action": "block", "message": _GATE_MESSAGE + " (gate internal error)"}
+    try:
+        cls, claim = _classify_completion(args, hook_kw)
+        if cls is GateClass.EXEMPT:
             return None
+        if cls is GateClass.INDETERMINATE:
+            return {"action": "block", "message": f"{_GATE_MESSAGE} Gate reason: the completion could not be "
+                                                  f"classified — {claim}."}
         eligible, why = _eligible_ship(args)
         if eligible:
             return None
         return {"action": "block", "message": f"{_GATE_MESSAGE} Gate reason: {why} (gated because {claim})."}
     except Exception:
-        logger.debug("tastecheck: pre_tool_call gate failed", exc_info=True)
-        if claim:
-            return {"action": "block", "message": _GATE_MESSAGE + " (gate internal error)"}
-        return None
+        logger.warning("tastecheck: pre_tool_call gate failed; blocking (fail closed)", exc_info=True)
+        return {"action": "block", "message": _GATE_MESSAGE + " (gate internal error)"}
 
 
 # --- tools ------------------------------------------------------------------
@@ -1692,8 +2265,11 @@ _HELP = (
 
 
 def _display_path(p: Any, redact: bool) -> Any:
-    """On messaging surfaces never echo absolute local paths: show the last component."""
-    if not redact or not isinstance(p, str) or not p or _is_url(p):
+    """URLs lose userinfo, query and fragment everywhere. On messaging surfaces never
+    echo absolute local paths either: show the last component."""
+    if isinstance(p, str) and _is_url(p):
+        return _sanitize_url(p)
+    if not redact or not isinstance(p, str) or not p:
         return p
     return "…/" + Path(p).name
 
@@ -1714,13 +2290,14 @@ def _redact_text(text: Any) -> str:
         roots.add(str(_agent_cwd().resolve()))
     except Exception:
         pass
+    s = _sanitize_urls_in_text(s)
     for r in sorted((r.rstrip("/\\") for r in roots if len(r.rstrip("/\\")) > 1), key=len, reverse=True):
         s = s.replace(r, "…")
     return _ABS_PATH_RE.sub(lambda m: "…/" + m.group(1), s)
 
 
 def _redactor(redact: bool):
-    return _redact_text if redact else str
+    return _redact_text if redact else _sanitize_urls_in_text
 
 
 def _fmt(res: Dict[str, Any], redact: bool = False) -> str:
@@ -1728,6 +2305,7 @@ def _fmt(res: Dict[str, Any], redact: bool = False) -> str:
     if res.get("verdict"):
         data = res.get("data") if isinstance(res.get("data"), dict) else {}
         reasons = data.get("holdReasons") or []
+        reasons = reasons if isinstance(reasons, list) else [reasons]
         lines = [str(res["verdict"])] + [f"- {r(x)}" for x in reasons[:10]]
         probes = data.get("probes") if isinstance(data.get("probes"), dict) else {}
         failed = [(n, p) for n, p in probes.items()
@@ -1749,23 +2327,37 @@ def _fmt(res: Dict[str, Any], redact: bool = False) -> str:
 
 
 def _status(redact: bool) -> str:
+    """The last ten verdicts recorded IN THE ACTIVE WORKSPACE (never other workspaces'
+    rows). URLs are always shown sanitized; on messaging surfaces paths are redacted."""
     try:
         ledger = _read_ledger()
     except LedgerUnreadable:
         return "The verdict ledger is unreadable; the next audit moves it aside and starts a new one."
+    workspace = str(_agent_cwd().resolve())
+    r = _redactor(redact)
     rows = []
-    for e in ledger[-10:]:
-        if not isinstance(e, dict):
-            continue
+    mine = [e for e in ledger if isinstance(e, dict) and e.get("workspace") == workspace]
+    for e in mine[-10:]:
+        reasons = e.get("hold_reasons") or []
+        reasons = reasons if isinstance(reasons, list) else [reasons]
         rows.append({
             "ts": e.get("ts"), "verdict": e.get("verdict"), "source": e.get("source"),
             "target": _display_path(e.get("target"), redact),
             "workspace": _display_path(e.get("workspace"), redact),
             "evidence_dir": _display_path(e.get("evidence_dir"), redact),
-            "hold_reasons": [_redact_text(x) if redact else x for x in (e.get("hold_reasons") or [])],
-            **({"error": _redact_text(e["error"]) if redact else e["error"]} if e.get("error") else {}),
+            "hold_reasons": [r(x) for x in reasons],
+            **({"error": r(e["error"])} if e.get("error") else {}),
         })
-    return json.dumps(rows, indent=2, ensure_ascii=False)
+    if not rows:
+        return "No verdicts recorded in this workspace yet."
+    latched, problem = _latch_state(workspace)
+    out = json.dumps(rows, indent=2, ensure_ascii=False)
+    if problem:
+        out += "\n" + r(problem)
+    elif latched:
+        out += "\nGate latched (a verdict could not be recorded) for: " + ", ".join(
+            str(_display_path(t, redact)) for t in latched[:5])
+    return out
 
 
 class _ArgError(ValueError):
@@ -1828,6 +2420,9 @@ def _slash_inner(raw_args: str, gateway: bool) -> str:
         if cmd == "version":
             return _fmt(version(), redact=gateway)
         if cmd == "profile":
+            if gateway and not _cfg("allow_audit_slash_on_gateway"):
+                return ("/tastecheck profile is disabled on gateway platforms (it shows your local taste "
+                        "profile in chat). Set allow_audit_slash_on_gateway: true to allow it.")
             return _fmt(profile(_one_arg(rest) or "show"), redact=gateway)
         if cmd == "audit":
             target = _one_arg(rest)
@@ -1872,4 +2467,4 @@ def register(ctx) -> None:
                 try:
                     ctx.register_skill(child.name, skill_md)
                 except Exception:
-                    logger.debug("tastecheck: register_skill failed for %s", child.name, exc_info=True)
+                    logger.warning("tastecheck: register_skill failed for %s", child.name, exc_info=True)

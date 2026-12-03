@@ -4,7 +4,7 @@
   "class": "repair",
   "trigger": {
     "positive": [
-      "An existing site or codebase needs improvement while preserving its intended identity",
+      "An existing site needs improvement while preserving its intended identity",
       "A redesign request has inspectable rendered or source evidence"
     ],
     "negative": [
@@ -34,7 +34,7 @@
     ]
   },
   "outputs": {
-    "primary": "An evidence-labelled inferred system, readiness decision, and scoped repair plan or implementation report",
+    "primary": "Evidence-labelled inferred system, readiness decision, and scoped repair report",
     "artifacts": [
       "INFERRED-SYSTEM.md",
       "preserved-signal ledger",
@@ -67,10 +67,13 @@
       "data-viz",
       "deslop-ui",
       "empty-states",
+      "form-ux",
       "humanize-copy",
       "i18n-ready",
+      "micro-motion",
       "responsive-layout",
       "spacing-system",
+      "tastecheck-pass",
       "tasteroll",
       "theming",
       "web-typography"

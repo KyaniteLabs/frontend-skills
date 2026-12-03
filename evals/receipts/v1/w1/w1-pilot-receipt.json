@@ -2,50 +2,54 @@
   "schema_version": 1,
   "wave": "W1",
   "total_jobs": 12,
-  "complete": 12,
-  "pending": 0,
+  "complete": 0,
+  "pending": 12,
   "error": 0,
-  "all_required_complete": true,
-  "missing_jobs": [],
+  "all_required_complete": false,
+  "missing_jobs": [
+    "component-states-baseline-seed101",
+    "component-states-upgraded-seed101",
+    "component-states-upgraded-seed202",
+    "component-states-upgraded-seed303",
+    "deslop-ui-baseline-seed101",
+    "deslop-ui-upgraded-seed101",
+    "deslop-ui-upgraded-seed202",
+    "deslop-ui-upgraded-seed303",
+    "tastecheck-pass-baseline-seed101",
+    "tastecheck-pass-upgraded-seed101",
+    "tastecheck-pass-upgraded-seed202",
+    "tastecheck-pass-upgraded-seed303"
+  ],
   "skill_summaries": [
     {
       "skill": "component-states",
-      "baseline_complete": true,
-      "upgraded_complete": true,
-      "upgraded_seeds_complete": [
-        101,
-        202,
-        303
-      ],
-      "diversity_pass": false,
-      "anti_slop_pass": true,
-      "adjudication_needed": true
+      "baseline_complete": false,
+      "upgraded_complete": false,
+      "upgraded_seeds_complete": [],
+      "diversity_pass": null,
+      "anti_slop_pass": null,
+      "lift_score": null,
+      "adjudication_needed": false
     },
     {
       "skill": "deslop-ui",
-      "baseline_complete": true,
-      "upgraded_complete": true,
-      "upgraded_seeds_complete": [
-        101,
-        202,
-        303
-      ],
-      "diversity_pass": false,
-      "anti_slop_pass": true,
-      "adjudication_needed": true
+      "baseline_complete": false,
+      "upgraded_complete": false,
+      "upgraded_seeds_complete": [],
+      "diversity_pass": null,
+      "anti_slop_pass": null,
+      "lift_score": null,
+      "adjudication_needed": false
     },
     {
       "skill": "tastecheck-pass",
-      "baseline_complete": true,
-      "upgraded_complete": true,
-      "upgraded_seeds_complete": [
-        101,
-        202,
-        303
-      ],
-      "diversity_pass": false,
-      "anti_slop_pass": true,
-      "adjudication_needed": true
+      "baseline_complete": false,
+      "upgraded_complete": false,
+      "upgraded_seeds_complete": [],
+      "diversity_pass": null,
+      "anti_slop_pass": null,
+      "lift_score": null,
+      "adjudication_needed": false
     }
   ],
   "evaluator_verdicts": {
@@ -66,17 +70,17 @@
     "anti_slop": {
       "summary": {
         "total": 3,
-        "pass": 3,
-        "fail": 0
+        "pass": 0,
+        "fail": 3
       }
     }
   },
   "judge_corpus": {
     "packets": 9,
     "result_slots": 27,
-    "valid_complete_judgments": 27,
-    "synthesized_ready_packets": 9,
-    "valid": true
+    "valid_complete_judgments": 0,
+    "synthesized_ready_packets": 0,
+    "valid": false
   },
-  "date_utc": "2026-07-11T13:27:06Z"
+  "date_utc": "2026-12-03T08:04:15Z"
 }

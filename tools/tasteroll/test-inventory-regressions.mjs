@@ -32,7 +32,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '../..');
 const validator = join(__dirname, 'test-inventory.mjs');
 const mint = join(__dirname, 'mint-inventory.mjs');
-const committed = join(root, 'skills/tasteroll/assets/tasteroll-inventory.json');
+const committed = join(root, 'site/data/tasteroll-inventory.json');
 
 function runValidator(file) {
   const r = spawnSync(process.execPath, [validator, '--artifact', file], {

@@ -105,6 +105,12 @@ export function buildContextBudgetReport(repoRoot = root) {
 }
 
 if (realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  const cliArgs = process.argv.slice(2);
+  if (cliArgs.includes("--help") || cliArgs.includes("-h")) {
+    console.log("usage: node tools/evals/context-budget.mjs\n  Recomputes per-skill context budgets and writes evals/receipts/v1/context-budget.json.");
+    process.exit(0);
+  }
+  if (cliArgs.length) { console.error(`unknown argument ${cliArgs[0]}`); process.exit(2); }
   const { report, findings } = buildContextBudgetReport(root);
   const receiptsDir = join(root, "evals/receipts/v1");
   mkdirSync(receiptsDir, { recursive: true });

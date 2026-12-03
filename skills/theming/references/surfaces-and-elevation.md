@@ -18,7 +18,8 @@ lightness. A practical 4-step ramp:
 
 | Token | Role | Example |
 |-------|------|---------|
-| `--color-bg` | app background (lowest) | `#121212` |
+| `--color-surface-recessed` | inset wells, fader tracks, code/telemetry trays | `#0b0b0d` |
+| `--color-bg` | app background (base chassis) | `#121214` |
 | `--color-surface-1` | cards, panels | `#1e1e20` |
 | `--color-surface-2` | raised cards, popovers | `#26262a` |
 | `--color-surface-3` | modals, menus (highest) | `#2f2f34` |
@@ -26,11 +27,18 @@ lightness. A practical 4-step ramp:
 Rules:
 - Steps should be perceptually even — OKLCH lightness steps of ~0.03–0.04 work well
   (see `color-and-contrast.md`).
-- Add a slight hue tint (toward the brand or cool blue) rather than pure neutral gray;
-  5–10% chroma makes dark surfaces feel intentional, not dead. (Reddit/atmos both note
-  a touch of saturation in the background reads better than flat gray.)
+- Add a slight hue tint rather than pure neutral gray: OKLCH chroma `C ≈ 0.005–0.015`
+  tinted toward the brand or chassis hue makes dark surfaces feel intentional without
+  turning them muddy or neon.
 - Never exceed ~`#2f`–`#36` for the top surface in a standard app, or the contrast to
   text collapses.
+
+## Four elevation & material regimes (never flatten by default)
+Choose the regime that matches the product's physical or editorial model:
+1. **flat-hairline** — elevation by subtle lightness step + hairline borders (`--color-border-subtle`).
+2. **layered-shadow** — calibrated drop shadows paired with surface steps for floating planes.
+3. **tactile-recessed** — hardware/instrument/workstation surfaces using `--color-surface-recessed`, specular top rim highlights (`--color-rim-highlight`), and inset shadows (`--shadow-recessed`) for wells, sliders, meters, and detents.
+4. **architectural-ruled** — editorial or tabular systems using strong structural rules and typographic weight rather than floating cards.
 
 ## Material's overlay model (alternative to discrete grays)
 
@@ -45,12 +53,11 @@ elevation — higher elevation = higher white-alpha. Approximate alphas: 1dp ≈
 ```
 This keeps elevation consistent and derives from one base color.
 
-## Borders as a second depth cue
+## Borders as a second depth cue (split hairline vs. control borders)
 
-Because shadows are weak on dark, subtle **light borders** (`1px solid` at ~`#34343a`
-or `rgba(255,255,255,.08)`) do a lot of separation work. Use them on cards, inputs,
-and dividers. A hairline top border slightly lighter than the side/bottom borders can
-simulate a top light source.
+Never use one low-contrast border token for both decorative dividers and interactive inputs:
+- **Decorative hairlines & dividers (`--color-border-subtle` / `--color-border`):** subtle `1px solid` at ~`rgba(255,255,255,.10–.14)` plus an optional specular top rim (`--color-rim-highlight`) to convey top-lit depth on dark.
+- **Interactive control boundaries (`--color-border-control`):** inputs, buttons, switches, and focusable wells MUST meet WCAG 1.4.11 **≥ 3:1** non-text contrast against the adjacent surface (e.g. `#8a8a94` on `#121214`).
 
 ## Shadows: still useful, but secondary
 

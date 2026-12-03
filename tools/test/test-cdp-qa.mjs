@@ -10,8 +10,9 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const script = join(root, "skills/tastecheck-pass/assets/cdp-qa.mjs");
 const fx = (n) => join(root, "tools/test/fixtures/cdp-qa", n);
-const PROBE_KEYS = ["coldLoad", "consoleCold", "keyboard", "reflow320", "zoom400", "tapTargets", "contrast",
-  "reducedMotion", "themeVariants", "resources", "leaks", "templateSlop", "shadowIframes"];
+const PROBE_KEYS = ["coldLoad", "consoleCold", "keyboard", "reflow320", "zoom400", "tapTargets", "contrast", "contrastModes",
+  "reducedMotion", "themeVariants", "resources", "leaks", "templateSlop", "shadowIframes",
+  "textCollision", "modalEscape", "popoverOverlap", "axisTicks"];
 const STATUSES = new Set(["pass", "fail", "warn", "not_run", "n/a"]);
 
 if (typeof WebSocket === "undefined") { console.log("skipped: no browser (Node 22+ global WebSocket required)"); process.exit(0); }
@@ -45,7 +46,8 @@ check(clean.r.status === 0 && /^SHIP\n/.test(clean.r.stdout), `clean fixture SHI
 check(clean.ev && PROBE_KEYS.every((k) => clean.ev.probes[k]), "clean: every probe key present");
 check(clean.ev && Object.values(clean.ev.probes).every((p) => STATUSES.has(p.status) && p.evidence !== undefined && String(p.evidence).length > 0), "clean: every probe has a valid status and evidence");
 check(clean.ev && !Object.values(clean.ev.probes).some((p) => p.status === "fail"), "clean: no failing probe");
-check(clean.ev && ["shot-light.png", "shot-dark.png", "shot-narrow-390.png"].every((f) => existsSync(join(clean.out, f))), "clean: three screenshots written");
+check(clean.ev && ["shot-light.png", "shot-dark.png", "shot-narrow-390.png", "report.html"].every((f) => existsSync(join(clean.out, f))), "clean: three screenshots and report.html written");
+check(clean.ev && clean.ev.incomplete === false && clean.ev.navigation && clean.ev.navigation.main_frame_load_observed === true, "clean: capture complete and bound to the main-frame loader");
 check(clean.ev && clean.ev.probes.themeVariants.status === "pass", "clean: themed fixture exercises dark variant");
 if (clean.ev && clean.r.status !== 0) console.error(clean.r.stdout);
 
