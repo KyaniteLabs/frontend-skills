@@ -278,6 +278,7 @@ html[data-mode="dual"] .sec:nth-of-type(even) .sec-note p,html[data-mode="dual"]
   .sec--hero{grid-template-columns:var(--hero-cols,1.3fr 1fr);min-height:min(76dvh,620px);padding-top:calc(3.8rem * var(--density,1));padding-bottom:calc(3.8rem * var(--density,1))}
   .hero-main{grid-column:1}
   .hero-panel{grid-column:2}
+  html[data-ref="brutalist"] .hero-panel,html[data-ref="folio"] .hero-panel{grid-column:1}
   .promise{max-width:34ch}
   html[data-ref="Swiss"] .sec-head{position:sticky;top:5.2rem;align-self:start}
   html[data-ref="maximalist"] .hero-panel{transform:translateX(1.25rem) rotate(.6deg)}
@@ -570,9 +571,13 @@ html[data-mode="dual"] .sec:nth-of-type(even) .sec-note p,html[data-mode="dual"]
       var q = new URL(location.href).searchParams.get("roll");
       if (q && Object.prototype.hasOwnProperty.call(byId, q)) wanted = byId[q];
     } catch (_) {}
-    apply(wanted || rolls[randInt(rolls.length)], false);
+    var forcedSig = html.getAttribute("data-sig") !== bootSig ? html.getAttribute("data-sig") : null;
+    var pick = wanted || rolls[randInt(rolls.length)];
+    if (forcedSig && !wanted) pick = Object.assign({}, pick, { sig: forcedSig });
+    apply(pick, false);
   }
 
+  var bootSig = document.documentElement.getAttribute("data-sig");
   if (location.protocol === "file:") {
     init(buildFallbackRolls());
   } else {
