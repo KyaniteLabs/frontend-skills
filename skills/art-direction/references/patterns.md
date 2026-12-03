@@ -27,6 +27,29 @@ names the visual job, the treatment decision, and the reject criterion.
 - Never use emoji as UI icons — rendering varies by platform and they carry
   unintended tonal meaning.
 
+### Icon optical craft & inline-SVG audit
+
+Mathematically centered glyphs often look off-balance, and LLM-generated inline SVGs
+frequently drift across views. Audit every icon and inline SVG for optical and structural
+coherence:
+
+- **Cap-height vs bounding-box alignment:** Align inline icons to the text's optical
+  cap-height (`vertical-align: -0.125em` or flex `align-items: center` with matched
+  `line-height`), not raw SVG bounding boxes that include uneven internal padding.
+- **Asymmetric glyph nudges:** Triangular or pointed silhouettes (play triangles, right
+  chevrons, send arrows) carry visual mass toward their base. Nudge a play triangle
+  `+1px` (or ~`0.05em`) toward its apex inside a circular or square container so its
+  center of mass looks centered.
+- **Stroke-weight grid scaling:** Do not scale a 24px `1.5px`-stroke icon down to 16px
+  unchanged — hairlines vanish at small sizes and look bloated at large sizes. Match
+  stroke weight to the target grid (e.g., `1.75px` on a 16px grid, `1.5px` on a 20–24px
+  grid) or use `vector-effect="non-scaling-stroke"` when intentionally resizing.
+- **Synthetic inline-SVG slop audit:** Inspect every inline `<svg>` in the surface for
+  mismatched `viewBox` grids (mixing `0 0 24 24`, `0 0 16 16`, and `0 0 512 512`),
+  inconsistent `stroke-width`, mixed `stroke-linecap`/`stroke-linejoin` (`round` next
+  to `miter`), and awkward hand-coded path primitives masquerading as a real icon set.
+  Replace mixed ad-hoc SVGs with one consistent icon library or a single unified sprite.
+
 ## Favicon derivation
 
 **Job:** brand recognition in a 16×16 pixel square, repeated across every browser tab.

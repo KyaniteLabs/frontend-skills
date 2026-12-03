@@ -1,8 +1,74 @@
-<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>deslop</title><style>
-body{font-family:system-ui;margin:0;padding:2rem;display:grid;gap:2rem}.slop .cta{border-radius:9999px;background-color:#4f46e5;background-image:linear-gradient(135deg,#4f46e5,#7e22ce);color:#fff;padding:.7em 1.4em;border:0}.slop .card{box-shadow:0 25px 50px -12px rgba(0,0,0,.5);border-radius:16px;padding:1.5rem;text-align:center}.fixed .cta{border-radius:8px;background:#0d7d74;color:#fff;padding:.7em 1.4em;border:0}.fixed .card{box-shadow:none;border:1px solid #e3e3e6;border-radius:12px;padding:1.5rem}h1{margin:0}h2{margin:.2rem 0}main{display:grid;gap:2rem}</style></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deslop before/after demo | TasteCheck</title>
+<style>
+:root {
+  --paper: oklch(97% .01 80);
+  --surface: oklch(99% .006 80);
+  --ink: oklch(18% .01 70);
+  --muted: oklch(42% .01 70);
+  --rule: oklch(84% .01 70);
+  --control: oklch(52% .01 70);
+  --oxblood: oklch(45% .14 25);
+  --oxblood-hover: oklch(37% .12 25);
+  --on-oxblood: #ffffff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 2rem; background: var(--paper); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.55; }
+main { max-width: 64rem; margin-inline: auto; display: grid; gap: 2rem; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-family: Georgia, serif; font-size: clamp(1.8rem, 1.4rem + 2vw, 2.8rem); line-height: 1.08; }
+:focus-visible { outline: 2px solid var(--oxblood); outline-offset: 3px; }
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 2rem; align-items: start; }
+
+/* Exhibit: 2024 Marketing Slop (marked data-tastecheck-exhibit) */
+.slop-panel { padding: 1.5rem; border: 1px dashed var(--control); border-radius: 8px; display: grid; gap: 1rem; }
+.slop-card { box-shadow: 0 25px 50px -12px rgb(0 0 0 / .45); border-radius: 16px; padding: 1.75rem; text-align: center; background: #ffffff; display: grid; gap: .75rem; justify-items: center; }
+.slop-cta { border-radius: 9999px; background-image: linear-gradient(135deg, #4f46e5, #7e22ce); color: #ffffff; padding: .7em 1.5em; border: 0; font-weight: 600; min-height: 2.75rem; cursor: pointer; }
+
+/* After: Committed editorial ledger (NOT teal + flat generic box!) */
+.craft-panel { padding: 1.5rem; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); background: var(--surface); display: grid; gap: 1rem; }
+.craft-kicker { font: 700 .78rem/1.2 ui-monospace, Menlo, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--oxblood); }
+.craft-card { display: grid; grid-template-columns: 3.2rem 1fr; gap: 1rem; align-items: start; padding-top: 1rem; border-top: 1px solid var(--rule); }
+.craft-num { font-family: Georgia, serif; font-size: 2.2rem; font-weight: 700; line-height: .9; color: var(--oxblood); font-variant-numeric: tabular-nums; }
+.craft-body { display: grid; gap: .6rem; }
+.craft-body h3 { font-family: Georgia, serif; font-size: 1.25rem; }
+.craft-body p { color: var(--muted); max-width: 42ch; }
+.craft-cta { justify-self: start; min-height: 2.75rem; border-radius: 2px; background: var(--oxblood); color: var(--on-oxblood); border: 1px solid var(--oxblood); padding: .6em 1.3em; font: 600 .95rem/1.2 inherit; cursor: pointer; }
+.craft-cta:hover { background: var(--oxblood-hover); border-color: var(--oxblood-hover); }
+</style>
+</head>
+<body>
 <main>
-<h1>deslop-ui demo</h1>
-<section class=slop><h2>Before (slop): pill CTA, purple gradient, emoji header, shadow-2xl</h2><div class=card>card<br><button class=cta>Get started</button></div></section>
-<section class=fixed><h2>After (desloped): 8px radius, committed hue, real heading, flat+border</h2><div class=card>card<br><button class=cta>Get started</button></div></section>
+  <p><a href="index.html">← All demos</a></p>
+  <h1>deslop-ui before / after demo</h1>
+  <div class="compare">
+    <section class="slop-panel" data-tastecheck-exhibit>
+      <h2>Before (2024 Slop Exhibit)</h2>
+      <p>Pill CTA, indigo→violet gradient, centered emoji card, heavy <code>shadow-2xl</code>, vague copy.</p>
+      <div class="slop-card">
+        <h3>🚀 Supercharge your workflow</h3>
+        <p>Everything you need in one seamless platform.</p>
+        <button class="slop-cta" type="button">Get started</button>
+      </div>
+    </section>
+
+    <section class="craft-panel">
+      <p class="craft-kicker">After — Committed System</p>
+      <h2>Editorial Ledger (Oxblood + Serif Index)</h2>
+      <div class="craft-card">
+        <div class="craft-num" aria-hidden="true">01</div>
+        <div class="craft-body">
+          <h3>Track prep counts before the 10:30 supplier cutoff</h3>
+          <p>Sharp 2px control geometry, hairline rule separation, serif index numeral, concrete operator verb — never replaced with 2026 teal-bento boilerplate.</p>
+          <button class="craft-cta" type="button">Open prep sheet</button>
+        </div>
+      </div>
+    </section>
+  </div>
 </main>
-</body></html>
+</body>
+</html>

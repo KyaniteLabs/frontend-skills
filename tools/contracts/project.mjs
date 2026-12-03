@@ -14,6 +14,14 @@ const args = process.argv.slice(2);
 const writeOwned = args.includes("--write-owned");
 const scope = args.find((a) => a.startsWith("--scope="))?.split("=")[1] ?? "all";
 const ownedDomain = args.find((a) => a.startsWith("--domain="))?.split("=")[1];
+if (args.includes("--help") || args.includes("-h")) {
+  console.log("usage: node tools/contracts/project.mjs [--scope=all|skills|commands|interviews] [--write-owned [--domain=<name>]]\n  Checks generated contract projections; writes only with --write-owned.");
+  process.exit(0);
+}
+for (const a of args) {
+  if (!(a === "--write-owned" || a.startsWith("--scope=") || a.startsWith("--domain="))) { console.error(`project: unknown argument ${a}`); process.exit(2); }
+}
+if (!["all", "skills", "commands", "interviews"].includes(scope)) { console.error(`project: unknown --scope=${scope} (all, skills, commands, interviews)`); process.exit(2); }
 const START = "<!-- contract:v1:start -->";
 const END = "<!-- contract:v1:end -->";
 const INTERVIEW_START = "<!-- interview-contract:v1:start -->";

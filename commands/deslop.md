@@ -3,7 +3,7 @@ description: Replace generic UI decisions with a coherent, brief-specific system
 argument-hint: "[file/path or text, optional]"
 ---
 
-Load and apply the **deslop-ui** skill (`~/.agents/skills/deslop-ui/SKILL.md`).
+Load and apply the installed **deslop-ui** skill (`~/.agents/skills/deslop-ui/SKILL.md`, `.claude/skills/deslop-ui/SKILL.md`, or repo-local `skills/deslop-ui/SKILL.md`).
 
 Diagnose the surface, structure, and verbal planes. Preserve real brand and product
 signals; replace generic decisions with a coherent direction. Return the highest-impact

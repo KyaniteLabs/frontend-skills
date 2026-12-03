@@ -58,10 +58,7 @@ _SHIP_THEN_FAIL = textwrap.dedent(
     """
     tgt, out = sys.argv[2], sys.argv[3]
     if "first" in tgt:
-        ev = {"verdict": "SHIP", "holdReasons": [], "target": tgt}
-        with open(os.path.join(out, "evidence.json"), "w") as f:
-            json.dump(ev, f)
-        print(json.dumps(ev))
+        print(json.dumps(evidence(tgt)))
         sys.exit(0)
     sys.stderr.write("browser unavailable\\n")
     sys.exit(2)

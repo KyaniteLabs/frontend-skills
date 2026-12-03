@@ -35,8 +35,8 @@
   --rc:2px;
 }
 *{box-sizing:border-box;margin:0}
-html{overflow-x:hidden;scroll-behavior:smooth}
-body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+html{overflow-x:clip;scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:clip}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}
 .wrap{max-width:1140px;margin:0 auto;padding-inline:clamp(1.25rem,1rem + 3vw,3rem)}
@@ -87,13 +87,13 @@ h1 em{font-style:italic;color:var(--accent)}
 
 /* the specimen label — seed 77 as a rolled object */
 .specimen{position:relative;background:var(--surface);border:1px solid var(--line-2);border-radius:var(--rc);padding:1.6rem 1.4rem 1.4rem}
-.specimen .tag{position:absolute;top:-.62rem;left:.9rem;background:var(--bg);padding:0 .5rem;font:500 .66rem var(--mono);color:var(--accent2);text-transform:uppercase;letter-spacing:.1em}
-.specimen .tag-r{position:absolute;top:-.62rem;right:.9rem;background:var(--bg);padding:0 .5rem;font:500 .66rem var(--mono);color:var(--accent)}
+.specimen .tag{position:absolute;top:-.68rem;left:.9rem;background:var(--bg);padding:0 .5rem;font:500 .75rem var(--mono);color:var(--accent2);text-transform:uppercase;letter-spacing:.08em}
+.specimen .tag-r{position:absolute;top:-.68rem;right:.9rem;background:var(--bg);padding:0 .5rem;font:500 .75rem var(--mono);color:var(--accent)}
 .seed{font-family:var(--disp);font-weight:700;font-size:clamp(7rem,4rem + 14vw,13rem);line-height:.82;letter-spacing:-.05em;color:var(--ink);text-align:center;font-variant-numeric:tabular-nums;margin:.3rem 0 .5rem}
 .seed .d{color:var(--accent)}
-.specimen .scale{display:flex;justify-content:space-between;align-items:center;gap:.5rem;font:500 .68rem var(--mono);color:var(--accent2);margin-bottom:.9rem}
+.specimen .scale{display:flex;justify-content:space-between;align-items:center;gap:.5rem;font:500 .75rem var(--mono);color:var(--accent2);margin-bottom:.9rem}
 .specimen .scale::before,.specimen .scale::after{content:"";height:1px;background:var(--line-2);flex:1}
-.specimen .oklch{display:grid;grid-template-columns:repeat(2,1fr);gap:.35rem .8rem;font:500 .68rem var(--mono);color:var(--muted);border-top:1px dashed var(--line-2);padding-top:.8rem}
+.specimen .oklch{display:grid;grid-template-columns:repeat(2,1fr);gap:.35rem .8rem;font:500 .75rem var(--mono);color:var(--muted);border-top:1px dashed var(--line-2);padding-top:.8rem}
 .specimen .oklch b{color:var(--accent2);font-weight:500}
 
 section{padding-block:clamp(3rem,2rem + 5vw,5.5rem)}
@@ -105,7 +105,7 @@ h2{font-family:var(--disp);font-weight:700;font-size:clamp(1.9rem,1.4rem + 2.4vw
 /* roll results — specimen data table (7 rolled dimensions) */
 .roll{margin-top:2.2rem;border:1px solid var(--line);border-radius:var(--rc);overflow:hidden}
 .roll table{width:100%;border-collapse:collapse;font-size:.96rem}
-.roll caption{padding:.7rem 1rem;background:var(--surface);text-align:left;font:500 .7rem var(--mono);color:var(--accent2);text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid var(--line)}
+.roll caption{padding:.7rem 1rem;background:var(--surface);text-align:left;font:500 .75rem var(--mono);color:var(--accent2);text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid var(--line)}
 .roll caption b{color:var(--accent);font-weight:500}
 .roll th,.roll td{padding:1rem 1.1rem;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
 .roll tr:first-child th,.roll tr:first-child td{border-top:0}
@@ -113,13 +113,17 @@ h2{font-family:var(--disp);font-weight:700;font-size:clamp(1.9rem,1.4rem + 2.4vw
 .roll td{color:var(--ink)}
 .roll td .v{color:var(--accent);font-weight:600}
 .roll td .note{display:block;color:var(--muted);font-size:.84rem;margin-top:.2rem}
-.roll .die{font-family:var(--mono);font-size:.72rem;color:var(--muted);margin-left:.5rem}
+.roll .die{font-family:var(--mono);font-size:.75rem;color:var(--muted);margin-left:.5rem}
 
 /* skills — asymmetric bento, varied spans/heights (no uniform 3-card grid) */
 .skills-g{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:2.4rem;grid-auto-flow:dense}
 .sk{background:var(--surface);border:1px solid var(--line);border-radius:var(--rc);padding:1.15rem 1.2rem;grid-column:span 2;min-height:9.5rem;display:flex;flex-direction:column;gap:.3rem;transition:border-color .16s}
-.sk:nth-child(4n+1){min-height:11rem}
-.sk:nth-child(4n+3){min-height:8rem}
+.sk:nth-child(4n+1){min-height:11.5rem}
+.sk:nth-child(4n+3){min-height:7.8rem}
+.sk:nth-child(4n){min-height:12.8rem}
+.sk.s3{min-height:10.5rem}
+.sk.s3:nth-of-type(2){min-height:8.5rem}
+.sk.s3:nth-of-type(4){min-height:12rem}
 .sk:hover{border-color:var(--accent)}
 .sk.feat{border:1px solid var(--line-2);background:var(--bg)}
 .sk.feat h3{color:var(--accent)}
@@ -196,7 +200,7 @@ footer .seed-line{font-family:var(--mono);font-size:.78rem;color:var(--accent2)}
   <div>
     <span class="kicker">seed 77 · rolled, not drawn</span>
     <h1>Make it yours, not the <em>average</em>.</h1>
-    <p class="lede">Every AI builds the same site. tastecheck interviews you into a real design system first — then 19 skills make sure your agent ships taste, not slop. This page is what <b>tasteroll</b> rolled for seed 77: the specimen card you're looking at <em>is</em> its own DNA.</p>
+    <p class="lede">Every AI builds the same site. tastecheck interviews you into a real design system first — then 20 skills make sure your agent ships taste, not slop. This page is what <b>tasteroll</b> rolled for seed 77: the specimen card you're looking at <em>is</em> its own DNA.</p>
     <div class="actions"><a class="btn btn-primary" href="https://github.com/KyaniteLabs/tastecheck">Run a taste check →</a><a class="btn btn-ghost" href="#roll">See the roll</a></div>
     <p class="trust">Works with <b>Claude Code</b> · <b>Codex</b> · <b>Gemini</b> · <b>Cursor</b> · MIT</p>
   </div>
@@ -235,28 +239,29 @@ footer .seed-line{font-family:var(--mono);font-size:.78rem;color:var(--accent2)}
 
 <section id="skills"><div class="wrap">
   <p class="eyebrow">each skill, working</p>
-  <h2>Nineteen skills. Zero vibes.</h2>
+  <h2>Twenty skills. Zero vibes.</h2>
   <p class="slede">The roll above is the <em>output</em>. The skills below are how tastecheck commits to a system and ships it — no matter which seed you feed it.</p>
   <div class="skills-g">
     <div class="sk feat s4 tall"><div class="n">00</div><h3>design-system-interview</h3><p>Grills you into a committed system + tokens before a line of code.</p></div>
-    <div class="sk s2"><div class="n">01</div><h3>improve-existing-website</h3><p>Audit a site, infer its intended system, and make it true.</p></div>
-    <div class="sk s2"><div class="n">02</div><h3>color-system</h3><p>OKLCH palettes that pass contrast.</p></div>
-    <div class="sk s3"><div class="n">03</div><h3>web-typography</h3><p>Scale, measure, rhythm, font loading.</p></div>
-    <div class="sk s3"><div class="n">04</div><h3>spacing-system</h3><p>One --space-* scale; section rhythm.</p></div>
-    <div class="sk s2"><div class="n">05</div><h3>theming</h3><p>Light + dark + high-contrast from one token set.</p></div>
-    <div class="sk s2"><div class="n">06</div><h3>responsive-layout</h3><p>Survives any width.</p></div>
-    <div class="sk s2"><div class="n">07</div><h3>component-states</h3><p>Every interactive state + ARIA.</p></div>
-    <div class="sk s2"><div class="n">08</div><h3>form-ux</h3><p>Forms people actually finish.</p></div>
-    <div class="sk s2"><div class="n">09</div><h3>empty-states</h3><p>Empty / loading / error, handled.</p></div>
-    <div class="sk feat s4"><div class="n">10</div><h3>micro-motion</h3><p>Motion confirms origin and state without taking over.</p></div>
-    <div class="sk s2"><div class="n">11</div><h3>data-viz</h3><p>Honest, Tufte-informed charts.</p></div>
-    <div class="sk s2"><div class="n">12</div><h3>art-direction</h3><p>Imagery, illustration, iconography as committed decisions.</p></div>
-    <div class="sk s2"><div class="n">13</div><h3>a11y-pass</h3><p>Runnable WCAG 2.2 AA audit.</p></div>
-    <div class="sk s2"><div class="n">14</div><h3>cognitive-a11y</h3><p>ADHD · autism · dyslexia · neurodivergence.</p></div>
-    <div class="sk s2"><div class="n">15</div><h3>i18n-ready</h3><p>Multilingual-resilient UI; EN/ES first-class.</p></div>
-    <div class="sk s2"><div class="n">16</div><h3>deslop-ui</h3><p>Strip the AI tells — visual and structural.</p></div>
-    <div class="sk s2"><div class="n">17</div><h3>humanize-copy</h3><p>Remove the ChatGPT accent from writing.</p></div>
-    <div class="sk feat s4"><div class="n">18</div><h3>tastecheck-pass</h3><p>The ship gate: every self-check, run + reported.</p></div>
+    <div class="sk feat s2"><div class="n">01</div><h3>tasteroll</h3><p>Roll a seeded, constrained design direction inside contrast &amp; craft rails — the skill that built this specimen.</p></div>
+    <div class="sk s2"><div class="n">02</div><h3>improve-existing-website</h3><p>Audit a site, infer its intended system, and make it true.</p></div>
+    <div class="sk s3"><div class="n">03</div><h3>color-system</h3><p>OKLCH palettes that pass contrast.</p></div>
+    <div class="sk s3"><div class="n">04</div><h3>web-typography</h3><p>Scale, measure, rhythm, font loading.</p></div>
+    <div class="sk s4"><div class="n">05</div><h3>spacing-system</h3><p>One --space-* scale; section rhythm and concentric padding.</p></div>
+    <div class="sk s2"><div class="n">06</div><h3>theming</h3><p>Light + dark + high-contrast from one token set.</p></div>
+    <div class="sk s2"><div class="n">07</div><h3>responsive-layout</h3><p>Survives any width.</p></div>
+    <div class="sk s4"><div class="n">08</div><h3>component-states</h3><p>Every interactive state + ARIA, focus, and loading coverage.</p></div>
+    <div class="sk s2 tall"><div class="n">09</div><h3>form-ux</h3><p>Forms people actually finish — labels, errors, mobile keyboards.</p></div>
+    <div class="sk feat s4"><div class="n">10</div><h3>empty-states</h3><p>Empty / loading / error, handled with layout stability.</p></div>
+    <div class="sk s4"><div class="n">11</div><h3>micro-motion</h3><p>Motion confirms origin and state without taking over.</p></div>
+    <div class="sk s3"><div class="n">12</div><h3>data-viz</h3><p>Honest, Tufte-informed charts &amp; vernier telemetry.</p></div>
+    <div class="sk s3"><div class="n">13</div><h3>art-direction</h3><p>Imagery, illustration, iconography as committed decisions.</p></div>
+    <div class="sk s4"><div class="n">14</div><h3>a11y-pass</h3><p>Runnable WCAG 2.2 AA audit across contrast, focus, and targets.</p></div>
+    <div class="sk s2"><div class="n">15</div><h3>cognitive-a11y</h3><p>ADHD · autism · dyslexia · neurodivergence.</p></div>
+    <div class="sk s3"><div class="n">16</div><h3>i18n-ready</h3><p>Multilingual-resilient UI; EN/ES first-class.</p></div>
+    <div class="sk s3"><div class="n">17</div><h3>deslop-ui</h3><p>Strip 2024 &amp; 2026 AI tells without flattening craft.</p></div>
+    <div class="sk s2"><div class="n">18</div><h3>humanize-copy</h3><p>Remove the LLM accent and dev-artifact leaks.</p></div>
+    <div class="sk feat s4"><div class="n">19</div><h3>tastecheck-pass</h3><p>The ship gate: every self-check, run + reported.</p></div>
   </div>
 </div></section>
 
@@ -290,8 +295,4 @@ footer .seed-line{font-family:var(--mono);font-size:.78rem;color:var(--accent2)}
 </main>
 
 <footer><div class="wrap"><b>taste<i>check</i></b><span class="seed-line">seed 77 · sample · Seed / Procedural specimen</span><span>taste is the only moat · MIT</span></div></footer>
-
-<script>
-document.querySelector('summary')?.addEventListener('click',function(){var s=this;setTimeout(function(){s.setAttribute('aria-expanded',s.closest('details').open)},0)});
-</script>
 </body></html>

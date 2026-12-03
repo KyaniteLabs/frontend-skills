@@ -77,3 +77,40 @@ export async function startEgressProxy({ resolve = (h) => lookup(h, { all: true 
     close: () => new Promise((r) => { for (const s of sockets) s.destroy(); server.close(() => r()); }),
   };
 }
+
+/** Link check under the SAME destination policy as the browser (P1-6). Every hop — the first
+    request and each redirect — is judged by request-guard, and every non-served host is DNS
+    vetted (all answers must be public); redirects are followed manually (max `maxHops`) so a
+    same-origin link that bounces to an internal address is refused before it is fetched.
+    Resolves { ok, status, hops, reason }. Never throws. `fetchImpl` / `resolve` are injectable. */
+export async function guardedLinkCheck(rawUrl, servedOrigin = null, {
+  timeoutMs = 8000, maxHops = 5, resolve = (h) => lookup(h, { all: true }), fetchImpl = fetch,
+} = {}) {
+  let current = rawUrl;
+  const hops = [];
+  for (let i = 0; i <= maxHops; i++) {
+    let u;
+    try { u = new URL(current); } catch { return { ok: false, status: null, hops, reason: "unparseable" }; }
+    if (u.protocol !== "http:" && u.protocol !== "https:") return { ok: false, status: null, hops, reason: `refused scheme ${u.protocol}` };
+    if (isBlockedRequest(u.href, servedOrigin)) return { ok: false, status: null, hops, reason: i ? "redirect to blocked destination" : "blocked destination" };
+    const served = servedOrigin && u.origin === servedOrigin;
+    if (!served) {
+      const port = Number(u.port || (u.protocol === "https:" ? 443 : 80));
+      if (!(await vetted(u.hostname, port, u.protocol.slice(0, -1), resolve))) return { ok: false, status: null, hops, reason: i ? "redirect to a host that resolves to a blocked address" : "host resolves to a blocked address" };
+    }
+    let res;
+    try { res = await fetchImpl(u.href, { redirect: "manual", signal: AbortSignal.timeout(timeoutMs) }); }
+    catch (e) { return { ok: false, status: null, hops, reason: `unreachable (${(e.cause && e.cause.code) || e.name})` }; }
+    try { await res.body?.cancel(); } catch { /* ignore */ }
+    hops.push(res.status);
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get("location");
+      if (!loc) return { ok: false, status: res.status, hops, reason: `${res.status} without Location` };
+      current = new URL(loc, u.href).href;
+      continue;
+    }
+    if (res.status >= 400) return { ok: false, status: res.status, hops, reason: String(res.status) };
+    return { ok: true, status: res.status, hops, reason: null };
+  }
+  return { ok: false, status: null, hops, reason: `more than ${maxHops} redirects` };
+}

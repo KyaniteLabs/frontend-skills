@@ -40,5 +40,18 @@ check(proxyBypassEntry("file:///tmp/a.html") === null, "bypass entry: file targe
 import { readFileSync } from "node:fs";
 const qa = readFileSync(new URL("../../skills/tastecheck-pass/assets/cdp-qa.mjs", import.meta.url), "utf8");
 check(/proxyBypassEntry\(url\)/.test(qa) && !/new URL\(url\)\.host/.test(qa), "cdp-qa builds the bypass entry with proxyBypassEntry, never URL.host");
+// Neon P1-23: every RFC 6890 non-global IPv4/IPv6 range, multicast, reserved, and IPv6 forms
+// that embed an IPv4 address must be refused.
+const rfc6890 = [
+  "http://192.0.0.8/x", "http://192.0.2.1/x", "http://198.51.100.7/x", "http://203.0.113.9/x",
+  "http://224.0.0.1/x", "http://239.255.255.250/x", "http://240.0.0.1/x", "http://255.255.255.255/x", "http://192.88.99.1/x",
+  "http://[64:ff9b:1::a00:1]/x", "http://[2002:c0a8:101::1]/x", "http://[2002:5db8:d822::1]/x", "http://[ff02::1]/x", "http://[ff05::fb]/x",
+  "http://[::ffff:0:7f00:1]/x", "http://[::ffff:0:a00:1]/x", "http://[::7f00:1]/x", "http://[2001:db8::1]/x", "http://[2001::1]/x",
+  "http://[fec0::1]/x", "http://[100::1]/x", "http://[64:ff9b::c000:201]/x", "http://[::ffff:192.0.2.1]/x",
+];
+for (const u of rfc6890) check(isBlockedRequest(u, SERVED) === true, `RFC 6890 non-global destination blocked: ${u}`);
+for (const u of ["http://192.0.1.1/x", "http://198.51.99.1/x", "http://203.0.112.1/x", "http://223.255.255.1/x", "http://[2001:4860:4860::8888]/x", "http://[64:ff9b::5db8:d822]/x"]) {
+  check(isBlockedRequest(u, SERVED) === false, `neighbouring public destination still allowed: ${u}`);
+}
 if (failed) { console.error(`${failed} check(s) failed`); process.exit(1); }
 console.log("request-guard: all checks passed");

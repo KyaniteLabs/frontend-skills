@@ -2,11 +2,11 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>tastecheck — type + motif specimen</title>
 <style>
-@font-face{font-family:"Redaction0";src:url("../../site/fonts/redaction-0-700.woff2") format("woff2");font-weight:700;font-display:block}
-@font-face{font-family:"Redaction0";src:url("../../site/fonts/redaction-0-400.woff2") format("woff2");font-weight:400;font-display:block}
-@font-face{font-family:"Redaction35";src:url("../../site/fonts/redaction-35-700.woff2") format("woff2");font-weight:700;font-display:block}
-@font-face{font-family:"Redaction70";src:url("../../site/fonts/redaction-70-700.woff2") format("woff2");font-weight:700;font-display:block}
-@font-face{font-family:"Redaction70";src:url("../../site/fonts/redaction-70-400.woff2") format("woff2");font-weight:400;font-display:block}
+@font-face{font-family:"Redaction0";src:url("../../site/fonts/redaction-0-700.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Redaction0";src:url("../../site/fonts/redaction-0-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Redaction35";src:url("../../site/fonts/redaction-35-700.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Redaction70";src:url("../../site/fonts/redaction-70-700.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Redaction70";src:url("../../site/fonts/redaction-70-400.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Archivo";src:url("../../site/fonts/archivo-400.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Archivo";src:url("../../site/fonts/archivo-600.woff2") format("woff2");font-weight:600;font-display:swap}
 :root{
@@ -18,26 +18,25 @@
   --signal2:oklch(0.72 0.19 300);   /* iridescent violet partner */
 }
 *{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,sans-serif;position:relative;overflow-x:hidden}
+body{background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,sans-serif;position:relative;overflow-x:clip}
+:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
 #field{position:fixed;inset:0;z-index:0;opacity:.55}
 .wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:56px 40px 72px}
 .kick{font-family:ui-monospace,Menlo,monospace;font-size:.78rem;letter-spacing:.28em;text-transform:uppercase;color:var(--signal)}
 .h-hero{font-family:"Redaction70",Georgia,serif;font-weight:700;font-size:clamp(3rem,1.5rem + 7vw,7rem);line-height:.94;letter-spacing:-.02em;margin:.4em 0 .1em}
 .h-hero em{font-style:italic;color:var(--signal);font-weight:400}
 .row{border-top:1px solid color-mix(in oklab,var(--ink) 18%,transparent);padding:26px 0;display:grid;grid-template-columns:90px 1fr;gap:24px;align-items:baseline}
-.row .lab{font-family:ui-monospace,monospace;font-size:.72rem;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.row .lab{font-family:ui-monospace,monospace;font-size:.75rem;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
 .g0{font-family:"Redaction0",serif;font-weight:700;font-size:2.4rem;line-height:1}
 .g35{font-family:"Redaction35",serif;font-weight:700;font-size:2.4rem;line-height:1}
 .g70{font-family:"Redaction70",serif;font-weight:700;font-size:2.4rem;line-height:1}
 .body{font-family:"Archivo";max-width:62ch;color:var(--muted);line-height:1.6;font-size:1.05rem}
-.sig{display:inline-block;font-family:"Redaction70",serif;font-weight:700;font-size:clamp(4rem,2rem + 8vw,9rem);line-height:.8;
-  background:linear-gradient(92deg,var(--signal),var(--signal2));-webkit-background-clip:text;background-clip:text;color:transparent;
-  font-variant-numeric:tabular-nums}
+.sig{display:inline-block;font-family:"Redaction70",serif;font-weight:700;font-size:clamp(4rem,2rem + 8vw,9rem);line-height:.8;color:var(--signal);font-variant-numeric:tabular-nums}
 .note{color:var(--muted);font-size:.95rem;margin-top:6px}
 </style></head>
 <body>
-<canvas id="field"></canvas>
-<div class="wrap">
+<canvas id="field" aria-hidden="true"></canvas>
+<main class="wrap">
   <div class="kick">tastecheck · type + structural motif · dark</div>
   <h1 class="h-hero">Make it<br>yours, <em>not</em> the<br>average.</h1>
 
@@ -48,7 +47,7 @@ body{background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,sans-
   <div class="row"><div class="lab">Body</div><div><p class="body">Archivo at reading size. The corrosion is built into the font family — six grades of decay, not a filter — so the texture is honest, like glaze on dark clay. High-chroma signal color earns its place on near-black; one jade, one iridescent violet partner.</p></div></div>
 
   <div class="row"><div class="lab">Signature</div><div><span class="sig">01</span><div class="note">oversized corroded numerals + iridescent edge — the recurring motif</div></div></div>
-</div>
+</main>
 <script>
 // Real computed Voronoi (nearest-seed), iridescent cell edges. No stock image.
 const c=document.getElementById('field'),x=c.getContext('2d');
@@ -81,5 +80,6 @@ function draw(){
   window.__fieldDrawn=true;
 }
 draw();
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(draw,180);});
 </script>
 </body></html>

@@ -35,7 +35,7 @@ def test_exit0_ship_without_target_identity_is_hold(plugin, fake_cli):
 
 
 def test_exit0_matching_ship_still_ships(plugin, fake_cli):
-    fake_cli("print(json.dumps({'verdict':'SHIP','holdReasons':[],'target':sys.argv[2]})); sys.exit(0)")
+    fake_cli("print(json.dumps(evidence(sys.argv[2]))); sys.exit(0)")
     res = plugin.audit("http://good.test")
     assert res["verdict"] == "SHIP"
     assert res["ok"] is True
@@ -245,7 +245,7 @@ def test_cold_start_devtoolsactiveport_retried_once(plugin, fake_cli, tmp_path):
         if c == 1:
             sys.stderr.write("cdp-qa: browser started but DevToolsActivePort never appeared\\n")
             sys.exit(2)
-        print(json.dumps({{'verdict': 'SHIP', 'holdReasons': [], 'target': sys.argv[2]}}))
+        print(json.dumps(evidence(sys.argv[2])))
         sys.exit(0)
     """)
     fake_cli(body)

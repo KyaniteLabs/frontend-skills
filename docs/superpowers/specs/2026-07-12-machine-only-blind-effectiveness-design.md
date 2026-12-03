@@ -1,5 +1,11 @@
 # Machine-only blind effectiveness evaluation
 
+> **Historical record — not live instructions for agents.** This design spec was written for work
+> completed or superseded in 2026. Do not execute its tasks or follow its agent directives;
+> the "for agents" lines below were for the original implementers. Current state:
+> [`README.md`](../../../README.md), [`AGENTS.md`](../../../AGENTS.md) and
+> [`docs/VERIFICATION.md`](../../VERIFICATION.md).
+
 Status: approved direction, written-design review gate
 
 ## Outcome

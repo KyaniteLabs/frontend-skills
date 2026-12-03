@@ -11,10 +11,10 @@ folder is the proof. Everything in `after.html` traces to tokens the skills gene
    serif, asymmetric, signature = oversized index numerals.*
 
 2. **color-system** → ran the OKLCH ramp generator for the oxblood hue + warm neutrals,
-   then **verified every text/background pair against WCAG** (computed OKLCH→sRGB→
-   luminance). Results: body 18.8:1, muted 16.9:1, oxblood text 14.0:1, oxblood UI
-   9.9:1, paper-on-oxblood 14.0:1 — all ≥ AA. Output: the `--accent-*` / `--ink-*`
-   primitives in `tokens.css`.
+   then **verified every text/background pair against WCAG 2.2** (exact OKLCH→linear sRGB→
+   relative luminance). Results: body 18.01:1, muted 8.11:1, oxblood text 7.33:1, oxblood UI
+   5.25:1, paper-on-oxblood 7.33:1, paper-on-hover 10.11:1 — all ≥ AA (most AAA). Output:
+   the `--accent-*` / `--ink-*` primitives in `tokens.css`.
 
 3. **web-typography** → generated the fluid type scale with the clamp() math
    (perfect-fourth 1.333, body 18→20px). Output: the `--step-*` tokens.

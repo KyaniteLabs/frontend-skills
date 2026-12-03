@@ -11,8 +11,13 @@ reason for every skipped specialist.
 - `responsive-layout` addresses structure, overflow, zoom, and hierarchy under reflow.
 - `component-states` and `empty-states` cover interaction and non-happy paths where those
   subjects exist.
+- `form-ux` repairs form completion, validation timing, autofill, and error recovery where
+  forms exist.
+- `micro-motion` establishes purposeful transitions, interruption safety, and reduced-motion
+  equivalents where motion exists.
 - `data-viz` applies only when charts or metrics are part of the surface.
 - `art-direction` commits an imagery, illustration, and iconography system with source and rights.
 - `a11y-pass` and `cognitive-a11y` verify accessible and cognitively usable repairs.
 - `i18n-ready` verifies English/Spanish expansion, locale formatting, and bidi resilience.
 - `humanize-copy` preserves facts while repairing generic or machine-written voice.
+- `tastecheck-pass` runs the final evidence-backed SHIP/HOLD release gate after repairs land.

@@ -55,17 +55,19 @@ transformers can down-weight named patterns during inference.
 You converge toward generic "on-distribution" output — the "AI slop" look. Avoid it.
 Make a distinctive, committed interface:
 
-- Typography: a beautiful, unique face with real contrast. NOT Inter, Roboto, Arial,
-  Open Sans, or system default. State your font choice before coding.
-- Color: commit to ONE dominant color + a sharp accent, via CSS variables. NOT a
-  timid even palette. NOT an indigo→violet gradient, especially on white.
-- Layout: NOT centered-hero-plus-three-icon-cards. Use asymmetry, varied emphasis,
-  whitespace as structure.
-- Motion: one well-orchestrated load (staggered reveals) over scattered micro-effects.
-  Respect prefers-reduced-motion.
-- Backgrounds: atmosphere/depth, not flat default and not floating gradient blobs.
-- Shape: text CTAs at 6–10px radius, not pill (9999px). One elevation system, mostly
-  flat — not shadow-2xl on everything.
+- Typography: a committed face with real contrast (or a brief-justified system stack for
+  native/instrument speed). NOT unexamined Inter, Roboto, or Arial. State your choice before coding.
+- Color: commit to ONE dominant color + a sharp accent, via CSS variables. NOT a timid even
+  palette. NOT an indigo→violet gradient, and NOT reflexive teal+dark-bento boilerplate.
+- Layout & Density: NOT centered-hero-plus-three-icon-cards, and NOT over-simplified sparse
+  cards when the domain demands dense pro-tool precision. Choose topology and zone-tiered
+  density from the workflow.
+- Motion: purposeful transitions with reduced-motion parity. Respect prefers-reduced-motion.
+- Backgrounds & Elevation: pick ONE material regime (flat-hairline, layered-shadow,
+  tactile-recessed, or architectural-ruled) — never uniform shadow-2xl and never flatten
+  tactile hardware craft into flat 1px boxes.
+- Shape: role-based radii matching the aesthetic (0–2px brutalist, 4–6px instrument, 8–10px
+  humanist) with concentric nested corner math r_inner = max(0, r_outer - pad).
 
 First, name the aesthetic in one concrete phrase (e.g. "1970s ski lodge", "Swiss
 editorial"). Then list your color/font/radius/elevation choices. Then build to them.

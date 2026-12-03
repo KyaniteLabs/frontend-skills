@@ -14,13 +14,28 @@
  *   summary.corpus    — aggregate totals and release-readiness flag
  *
  * Usage:
- *   node tools/evals/aggregate-receipts.mjs
+ *   node tools/evals/aggregate-receipts.mjs [--receipts <dir>] [--no-write]
+ *
+ * Fail-closed (Sol P0-4): malformed receipt JSON blocks; diversity is enforced for every
+ * skill (not only once three runs exist) and needs distinct run ids and distinct pair keys.
+ * The output is labeled ADVISORY: this legacy aggregate is not the v1 release authority.
  */
 import { readFileSync, existsSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
-const RECEIPTS_DIR = join(root, "evals/receipts/v1");
+const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/[\\/]$/, "");
+let RECEIPTS_DIR = join(root, "evals/receipts/v1");
+let WRITE = true;
+{
+  const argv = process.argv.slice(2);
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--receipts" && argv[i + 1]) RECEIPTS_DIR = resolve(argv[++i]);
+    else if (argv[i] === "--no-write") WRITE = false;
+    else { console.error(`aggregate-receipts: unknown argument ${argv[i]}`); process.exit(2); }
+  }
+}
+const loadErrors = [];
 
 const manifest = JSON.parse(readFileSync(join(root, "skills.json"), "utf8"));
 const ALL_SKILLS = manifest.skills.map((s) => s.name).sort();
@@ -35,10 +50,10 @@ function loadReceipts() {
       if (!entry.name.endsWith(".json")) continue;
       // Skip aggregated outputs we write ourselves
       if (entry.name === "summary.json" || entry.name === "check-paired.json") continue;
-      try {
-        const r = JSON.parse(readFileSync(full, "utf8"));
-        if (r.skill && r.scenario_id && r.variant && r.verdict) receipts.push(r);
-      } catch {}
+      let r;
+      try { r = JSON.parse(readFileSync(full, "utf8")); }
+      catch (e) { loadErrors.push(`malformed receipt JSON ${full.slice(RECEIPTS_DIR.length + 1)}: ${e.message}`); continue; }
+      if (r && r.skill && r.scenario_id && r.variant && r.verdict) receipts.push(r);
     }
   }
   scan(RECEIPTS_DIR);
@@ -46,7 +61,7 @@ function loadReceipts() {
 }
 
 const receipts = loadReceipts();
-const errors = [];
+const errors = [...loadErrors];
 
 // Build per-skill rows
 const pairedRows = [];
@@ -76,19 +91,24 @@ for (const skill of ALL_SKILLS) {
     errors.push(`${skill}: verdict="${bestVerdict}" — return to rework; no material lift or regression`);
   }
 
-  // Diversity
+  // Diversity: distinct runs and the three distinct pair keys, enforced for every skill
   const diversityPairs = upgradedRecs.filter((r) => r.diversity_pair);
-  const passedPairs = diversityPairs.filter((r) => r.diversity_pair.diversity_passed === true);
+  const passedKeys = new Set(diversityPairs
+    .filter((r) => r.diversity_pair.diversity_passed === true && typeof r.diversity_pair.pair === "string")
+    .map((r) => r.diversity_pair.pair.toUpperCase().replace(/\s+/g, ""))
+    .filter((k) => ["A-B", "A-C", "B-C"].includes(k)));
+  const distinctRuns = new Set(upgradedRecs.map((r) => r.run_id).filter(Boolean)).size;
   const diversityRow = {
     skill,
     upgraded_runs: upgradedRecs.length,
+    distinct_upgraded_run_ids: distinctRuns,
     diversity_pairs: diversityPairs.length,
-    diversity_passed_pairs: passedPairs.length,
-    diversity_pass: upgradedRecs.length >= 3 && passedPairs.length >= 3,
+    diversity_passed_pairs: passedKeys.size,
+    diversity_pass: distinctRuns >= 3 && passedKeys.size === 3,
   };
   diversityRows.push(diversityRow);
-  if (!diversityRow.diversity_pass && upgradedRecs.length >= 3) {
-    errors.push(`${skill}: diversity not fully evidenced (${passedPairs.length}/3 pairs passed)`);
+  if (!diversityRow.diversity_pass) {
+    errors.push(`${skill}: diversity not fully evidenced (${distinctRuns} distinct upgraded runs, ${passedKeys.size}/3 distinct pair keys passed)`);
   }
 }
 
@@ -104,6 +124,7 @@ const releaseReady = errors.length === 0;
 
 const summary = {
   schema_version: 1,
+  authority: "advisory: legacy aggregate; the v1 release manifest is the release authority",
   skill_count: ALL_SKILLS.length,
   receipt_count: receipts.length,
   total_baseline_runs: totalBaseline,
@@ -129,8 +150,10 @@ const summary = {
   },
 };
 
-mkdirSync(RECEIPTS_DIR, { recursive: true });
-writeFileSync(join(RECEIPTS_DIR, "summary.json"), JSON.stringify(summary, null, 2));
+if (WRITE) {
+  mkdirSync(RECEIPTS_DIR, { recursive: true });
+  writeFileSync(join(RECEIPTS_DIR, "summary.json"), JSON.stringify(summary, null, 2));
+}
 
 // Print 19-row table
 console.log("\n─── Coverage / Lift / Diversity (19 skills) ───");
@@ -145,7 +168,7 @@ for (const skill of ALL_SKILLS) {
 }
 console.log(`\n${improvedCount}/${ALL_SKILLS.length} skills: improved verdict`);
 console.log(`${diversityPassCount}/${ALL_SKILLS.length} skills: diversity passed`);
-console.log(`\nWrote evals/receipts/v1/summary.json`);
+if (WRITE) console.log(`\nWrote ${join(RECEIPTS_DIR, "summary.json").slice(root.length + 1)}`);
 
 if (errors.length > 0) {
   console.error(`\nBLOCKED: ${errors.length} error(s) block release:`);

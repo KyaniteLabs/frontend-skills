@@ -33,16 +33,22 @@ then P3 polish. Every P0–P2 packet names subject, observation+brief, mechanism
 signal, concrete replacement+owner, and after-state observation (including narrow view). Make
 one causal structural repair when the skeleton is generic.
 
-## Fast audit and self-check
+## Fast audit and self-check (Two-Era Rubric v2)
 
-Render before acting; grep is only a lead. Check these detector/decision pairs:
+Render before acting; grep is only a lead. Before deleting ANY visual detail, depth, or
+density, run the mandatory **Craftsmanship & Density Preservation Check**:
+- Is this a high-density pro-tool, workstation, or tactile hardware UI? If yes, **NEVER**
+  flatten recessed wells, bevels, specular rim highlights, vernier ticks, or dense control
+  rails into sparse flat cards. Over-simplification is 2026 AI slop.
 
-| Plane | Detector | Required repair decision |
-|---|---|---|
-| surface | unsupported purple/white gradient, default neutral tokens, equal-weight palette | dominant field, purposeful accent, semantic tokens, contrast |
-| type/shape | unexamined default type, timid hierarchy, pill CTA, universal radius/shadow | type stance and role-based scale/radius/elevation |
-| structure | centered hero → one CTA → equal cards, uniform section rhythm | replacement topology, lead/supporting evidence, narrow reading order |
-| decoration/function | default glass/blobs/emoji/gradient text, static forms, placeholder copy | brief-supported atmosphere or none; route behavior/copy to the owning skill |
+Check both **2024 Marketing Slop** and **2026 Over-Simplification / Faux-Linear / Optical / Dev-Leak Slop**:
+
+| Plane | 2024 Marketing Slop | 2026 Over-Simplification & Craft Slop | Required repair decision |
+|---|---|---|---|
+| surface & depth | unsupported purple/white gradient, uniform `shadow-2xl`, glassmorphism default | **Over-simplification slop:** flattening tactile/recessed pro-tools into flat 1px boxes; faux-Linear `#0a0a0a` + `#222` + cyan dot + teal/bento boilerplate | dominant field, purposeful accent, chosen elevation regime (flat-hairline, layered-shadow, tactile-recessed, or architectural-ruled), split hairline vs ≥3:1 control borders |
+| type & micro-geometry | unexamined Inter/Roboto, timid hierarchy, pill CTA everywhere, universal radius | **Optical slop:** non-concentric nested radii (`r_inner != max(0, r_outer - pad)`), ragged key-value alignment, unaligned icon+label padding, proportional jumping telemetry | type stance, concentric radius math, asymmetric icon padding, tabular-nums lining-nums on telemetry |
+| structure & overlays | centered hero → one CTA → 3 equal cards, uniform section rhythm | generic 3-box bento boilerplate, detached floating coachmarks, trapped mobile modals (tiny top-right `×`, clipped by keyboard/safe-area) | domain-native topology, zone-tiered density, anchored popovers with caret, thumb-zone mobile modal escape |
+| copy & function | emoji headers, gradient text, static forms, Lorem ipsum | **Dev-leak slop:** leaked `INTERNAL`, `TODO`, `FIXME`, `/app/`, `/workspace/`, raw enum keys, `undefined`/`NaN`, 2026 clichés ("quietly", "craft-first", "opinionated") | real functional states, production copy hygiene (hand prose/leaks to `humanize-copy`) |
 
 Every finding needs subject, P0–P3, observed evidence, preserved signal, replacement, and
 after-state proof. Verify surface, structural stack/rhythm, and verbal claims (hand factual

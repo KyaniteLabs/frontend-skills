@@ -3,7 +3,7 @@ description: Build or repair a contextual, resilient web typography system
 argument-hint: "[file/path or text, optional]"
 ---
 
-Load and apply the **web-typography** skill (`~/.agents/skills/web-typography/SKILL.md`).
+Load and apply the installed **web-typography** skill (`~/.agents/skills/web-typography/SKILL.md`, `.claude/skills/web-typography/SKILL.md`, or repo-local `skills/web-typography/SKILL.md`).
 
 Start from content, language, reading distance, and brand evidence. Set type roles,
 scale, measure, line-height, wrapping, and loading behavior; verify them in the browser

@@ -153,6 +153,6 @@ paths:
   - id: "H1"
     surface: "http"
     operation: "http.static-responses"
-    action: "GET the homepage, tasteroll, samples, skill manifest, index, and one missing URL"
-    expected: "Expected pages are HTTP 200 with HTML/JSON content types; the missing URL is HTTP 404."
+    action: "GET the homepage, tasteroll, samples, skill manifest, index, one missing URL, dot paths, and a directory without index.html"
+    expected: "Expected pages are HTTP 200 with HTML/JSON content types; the missing URL and the index-less directory are HTTP 404 (no listing); dot paths such as /.git/config are HTTP 403."
     fixtures: ["runner:static-server", "repo:index.html", "repo:tasteroll.html", "repo:samples/tasteroll/index.html", "repo:skills.json"]

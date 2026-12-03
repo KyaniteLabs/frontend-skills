@@ -1,9 +1,9 @@
 {
   "name": "tastecheck-hermes",
   "label": "Tastecheck",
-  "description": "Frontend ship gate + Taste Roll. No dashboard tab of its own; exposes POST /roll-audit (per-column gate for the Desktop Taste Roll pane) under /api/plugins/tastecheck-hermes/.",
+  "description": "Frontend ship gate + Taste Roll. No dashboard tab of its own. Endpoints under /api/plugins/tastecheck-hermes/: GET /health; POST /roll-audit (per-column gate for the Desktop Taste Roll pane); and READ-ONLY workspace reads POST /files/root, /files/list, /files/stat, /files/read (.html/.htm/.css only, confined to an allowlisted workspace; used by a remote Desktop).",
   "icon": "ShieldCheck",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "tab": { "hidden": true },
   "api": "plugin_api.py"
 }

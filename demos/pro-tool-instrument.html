@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GYRO-04 Precision Telemetry &amp; Control Bench — TasteCheck Pro-Tool Exemplar</title>
+<meta name="description" content="Flagship dense tactile hardware-instrument exemplar demonstrating 2026 craftsmanship: recessed wells, concentric radii, proportional vernier scale, 4-row LED matrix, tabular-nums telemetry, anchored popover, and thumb-zone mobile modal escape.">
+<style>
+/* ============================================================================
+   GYRO-04 — Tactile-Recessed Hardware Instrument Exemplar (Zone-Tiered Density)
+   Concentric radii: chassis 12px -> pad 8px -> bay 4px -> control 2px.
+   Micro-spacing: --space-0-5 (2px) LED/tick gutters + 4px base ladder.
+   Borders split: --color-border-subtle (hairline) vs --color-border-control (>= 3:1).
+   ========================================================================== */
+:root {
+  color-scheme: dark;
+  --color-bg: oklch(15.5% .008 245);
+  --color-surface-recessed: oklch(11.5% .006 245);
+  --color-surface-1: oklch(20.5% .010 245);
+  --color-surface-2: oklch(25.5% .011 245);
+  --color-text: oklch(94.5% .008 90);
+  --color-text-muted: oklch(75.0% .012 240);
+  --color-border-subtle: oklch(30.5% .012 245);
+  --color-border-control: oklch(57.0% .016 240);
+  --color-rim-highlight: rgb(255 255 255 / .11);
+  --color-primary: oklch(79.0% .155 68);       /* instrument amber */
+  --color-primary-hover: oklch(84.5% .145 68);
+  --color-primary-ink: oklch(14.0% .010 68);   /* >= 11:1 on amber */
+  --color-signal: oklch(78.0% .145 155);       /* calibrated phosphor green */
+  --color-warn: oklch(82.0% .150 84);
+  --color-peak: oklch(70.0% .190 26);          /* clip/overload red */
+  --color-focus: oklch(84.0% .145 68);
+
+  --shadow-recessed: inset 0 2px 6px rgb(0 0 0 / .62), inset 0 1px 0 rgb(0 0 0 / .45), 0 1px 0 var(--color-rim-highlight);
+  --shadow-raised: inset 0 1px 0 var(--color-rim-highlight), 0 2px 6px rgb(0 0 0 / .38);
+  --shadow-float: 0 14px 36px rgb(0 0 0 / .62), inset 0 1px 0 var(--color-rim-highlight);
+
+  --space-0-5: .125rem;
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+
+  /* Concentric geometry: r_outer(12) - pad(8) = r_bay(4); r_bay(4) - pad(2) = r_ctrl(2) */
+  --r-chassis: 12px;
+  --r-bay: 4px;
+  --r-ctrl: 2px;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: oklch(90.5% .008 90);
+  --color-surface-recessed: oklch(83.5% .010 90);
+  --color-surface-1: oklch(94.5% .007 90);
+  --color-surface-2: oklch(98.0% .004 90);
+  --color-text: oklch(18.0% .010 245);
+  --color-text-muted: oklch(39.0% .012 245);
+  --color-border-subtle: oklch(76.0% .010 90);
+  --color-border-control: oklch(47.0% .014 245);
+  --color-rim-highlight: rgb(255 255 255 / .78);
+  --color-primary: oklch(39.0% .145 50);       /* deep burnt amber >= 6.0:1 on recessed light */
+  --color-primary-hover: oklch(33.0% .140 50);
+  --color-primary-ink: oklch(98.5% .004 90);
+  --color-signal: oklch(44.0% .125 155);
+  --color-warn: oklch(48.0% .135 72);
+  --color-peak: oklch(47.0% .185 26);
+  --color-focus: oklch(44.0% .150 50);
+
+  --shadow-recessed: inset 0 2px 5px rgb(0 0 0 / .16), inset 0 1px 0 rgb(0 0 0 / .10), 0 1px 0 var(--color-rim-highlight);
+  --shadow-raised: inset 0 1px 0 var(--color-rim-highlight), 0 1px 3px rgb(0 0 0 / .10);
+  --shadow-float: 0 12px 28px rgb(0 0 0 / .20), inset 0 1px 0 var(--color-rim-highlight);
+}
+
+* { box-sizing: border-box; }
+html { overflow-x: clip; }
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 400 .9375rem/1.45 var(--font-sans);
+  min-height: 100dvh;
+}
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.skip { position: absolute; inset-inline-start: 1rem; inset-block-start: -4rem; z-index: 60; padding: .6rem 1rem; background: var(--color-primary); color: var(--color-primary-ink); font-weight: 700; text-decoration: none; border-radius: var(--r-ctrl); }
+.skip:focus { inset-block-start: 1rem; }
+
+/* Frame & Top Console Bar */
+.bench { width: min(100% - 1.5rem, 78rem); margin-inline: auto; padding-block: var(--space-4) var(--space-5); display: grid; gap: var(--space-3); }
+.rack-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--r-chassis);
+  box-shadow: var(--shadow-raised);
+}
+.ident { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.badge-hw {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-bay);
+  background: var(--color-surface-recessed);
+  border: 1px solid var(--color-border-control);
+  box-shadow: var(--shadow-recessed);
+  font: 700 .75rem/1 var(--font-mono);
+  letter-spacing: .08em;
+  color: var(--color-primary);
+}
+.rack-head h1 { margin: 0; font-family: var(--font-mono); font-size: clamp(1.05rem, .95rem + .4vw, 1.28rem); font-weight: 700; letter-spacing: -.01em; }
+.rack-sub { margin: 0; font: 500 .78rem/1.2 var(--font-mono); color: var(--color-text-muted); }
+.head-tools { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+
+/* Asymmetric icon + label tactile button craft (44px minimum touch target) */
+.tbtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: 2.75rem;
+  padding-block: .4rem;
+  padding-inline-start: .625rem;
+  padding-inline-end: .85rem;
+  border-radius: var(--r-bay);
+  border: 1px solid var(--color-border-control);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  box-shadow: var(--shadow-raised);
+  font: 600 .8125rem/1 var(--font-mono);
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 110ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+.tbtn:hover { border-color: var(--color-primary); }
+.tbtn:active { transform: translateY(1px); box-shadow: var(--shadow-recessed); }
+.tbtn[aria-pressed="true"], .tbtn--accent {
+  background: var(--color-primary);
+  color: var(--color-primary-ink);
+  border-color: var(--color-primary);
+}
+.tbtn--accent:hover { background: var(--color-primary-hover); }
+.tbtn svg { width: 1rem; height: 1rem; flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; }
+
+/* Chassis Grid: Zone-Tiered Density */
+.chassis {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--r-chassis);
+  box-shadow: var(--shadow-raised);
+}
+@media (min-width: 56rem) {
+  .chassis { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+}
+
+/* Concentric Inner Bay (r = 12 - 8 = 4px) */
+.bay {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--r-bay);
+  box-shadow: var(--shadow-raised);
+  align-content: start;
+}
+.bay-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: var(--space-2); }
+.bay-title { margin: 0; font: 700 .78rem/1.2 var(--font-mono); letter-spacing: .09em; text-transform: uppercase; color: var(--color-text-muted); }
+
+/* Tabular-nums Telemetry Strip with thin-space unit kerning */
+.telemetry-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); gap: var(--space-2); }
+.readout {
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-recessed);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--r-ctrl);
+  box-shadow: var(--shadow-recessed);
+  display: grid;
+  gap: var(--space-0-5);
+}
+.readout-lbl { font: 600 .75rem/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); }
+.readout-val {
+  font: 700 1.25rem/1.15 var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums slashed-zero;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+.readout-val .unit { font-size: .78rem; font-weight: 500; color: var(--color-text-muted); margin-inline-start: .18em; }
+.readout-val.ok { color: var(--color-signal); }
+.readout-val.hot { color: var(--color-primary); }
+
+/* Recessed Vernier Scale & Knurled Fader Well */
+.vernier-well {
+  padding: var(--space-3);
+  background: var(--color-surface-recessed);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--r-bay);
+  box-shadow: var(--shadow-recessed);
+  display: grid;
+  gap: var(--space-2);
+}
+.vernier-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.vernier-head label { font: 600 .8125rem/1.2 var(--font-mono); color: var(--color-text); }
+.vernier-svg { width: 100%; height: auto; display: block; font-family: var(--font-mono); }
+.vernier-svg .tick-minor { stroke: var(--color-text-muted); stroke-width: 1; opacity: .55; }
+.vernier-svg .tick-major { stroke: var(--color-text); stroke-width: 1.5; }
+.vernier-svg .tick-lbl { fill: var(--color-text-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.vernier-svg .needle { stroke: var(--color-primary); stroke-width: 2.5; }
+.vernier-svg .needle-head { fill: var(--color-primary); }
+
+/* Tactile Knurled Range Input */
+.knurl-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-height: 2.75rem;
+  background: transparent;
+  cursor: ew-resize;
+}
+.knurl-slider::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: var(--r-ctrl);
+  background: repeating-linear-gradient(90deg, var(--color-border-subtle) 0 1px, transparent 1px 6px), var(--color-surface-1);
+  border: 1px solid var(--color-border-control);
+  box-shadow: var(--shadow-recessed);
+}
+.knurl-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 32px;
+  margin-top: -12px;
+  border-radius: var(--r-ctrl);
+  border: 1px solid var(--color-border-control);
+  background: repeating-linear-gradient(90deg, rgb(255 255 255 / .22) 0 1px, rgb(0 0 0 / .28) 1px 3px), var(--color-primary);
+  box-shadow: 0 2px 6px rgb(0 0 0 / .5);
+}
+.knurl-slider::-moz-range-track {
+  height: 10px;
+  border-radius: var(--r-ctrl);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-control);
+}
+.knurl-slider::-moz-range-thumb {
+  width: 22px;
+  height: 32px;
+  border-radius: var(--r-ctrl);
+  border: 1px solid var(--color-border-control);
+  background: var(--color-primary);
+}
+
+/* 4-Row LED Matrix (2px micro-gutters via --space-0-5) */
+.led-matrix-well {
+  padding: var(--space-3);
+  background: var(--color-surface-recessed);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--r-bay);
+  box-shadow: var(--shadow-recessed);
+  display: grid;
+  gap: var(--space-2);
+}
+.led-row { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) 3.4rem; align-items: center; gap: var(--space-2); }
+.led-ch { font: 700 .75rem/1 var(--font-mono); color: var(--color-text-muted); letter-spacing: .05em; }
+.led-bank { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: var(--space-0-5); }
+.led {
+  height: 12px;
+  border-radius: 1px;
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-subtle);
+}
+.led[data-on="green"] { background: var(--color-signal); border-color: var(--color-signal); }
+.led[data-on="amber"] { background: var(--color-warn); border-color: var(--color-warn); }
+.led[data-on="peak"]  { background: var(--color-peak); border-color: var(--color-peak); }
+.led-db { font: 600 .75rem/1 var(--font-mono); font-variant-numeric: tabular-nums; text-align: end; color: var(--color-text); }
+
+/* Detent Mode Switches */
+.detent-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr)); gap: var(--space-2); }
+.detent {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--r-ctrl);
+  box-shadow: var(--shadow-raised);
+  color: var(--color-text);
+  font: 600 .78rem/1.1 var(--font-mono);
+  cursor: pointer;
+}
+.detent .pip { width: 8px; height: 8px; border-radius: 50%; background: var(--color-border-subtle); border: 1px solid var(--color-border-control); flex: none; }
+.detent[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-surface-recessed); box-shadow: var(--shadow-recessed); }
+.detent[aria-pressed="true"] .pip { background: var(--color-signal); border-color: var(--color-signal); }
+
+/* Anchored Calibration Popover (tethered visually with caret, never detached) */
+.anchor-wrap { position: relative; display: inline-block; }
+.cal-popover {
+  position: absolute;
+  inset-block-start: calc(100% + 10px);
+  inset-inline-end: 0;
+  z-index: 30;
+  width: min(20rem, calc(100vw - 2rem));
+  padding: var(--space-3);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--r-bay);
+  box-shadow: var(--shadow-float);
+  display: grid;
+  gap: var(--space-2);
+}
+.cal-popover[hidden] { display: none; }
+.cal-popover::before {
+  content: "";
+  position: absolute;
+  inset-block-start: -6px;
+  inset-inline-end: 1.25rem;
+  width: 10px;
+  height: 10px;
+  background: var(--color-surface-2);
+  border-inline-start: 1px solid var(--color-border-control);
+  border-block-start: 1px solid var(--color-border-control);
+  transform: rotate(45deg);
+}
+.cal-popover h3 { margin: 0; font: 700 .85rem/1.2 var(--font-mono); color: var(--color-primary); }
+.cal-popover p { margin: 0; font-size: .85rem; color: var(--color-text-muted); }
+
+/* Spec Ledger Table */
+.ledger { width: 100%; border-collapse: collapse; font: 500 .8125rem/1.4 var(--font-mono); font-variant-numeric: tabular-nums; }
+.ledger th, .ledger td { padding: var(--space-2) var(--space-2); border-top: 1px solid var(--color-border-subtle); text-align: start; }
+.ledger td:last-child { text-align: end; color: var(--color-text); }
+.ledger th { color: var(--color-text-muted); font-weight: 600; }
+
+/* Native <dialog> with Mobile Modal Escape Reachability (100dvh + safe-area thumb bar) */
+dialog.sheet {
+  padding: 0;
+  margin: auto;
+  width: min(30rem, calc(100vw - 1.5rem));
+  max-height: min(88dvh, 40rem);
+  background: var(--color-surface-1);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--r-chassis);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+dialog.sheet::backdrop { background: rgb(0 0 0 / .68); }
+.sheet-inner { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(88dvh, 40rem); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border-subtle); }
+.sheet-head h2 { margin: 0; font: 700 1rem/1.2 var(--font-mono); }
+.sheet-body { overflow-y: auto; padding: var(--space-4); display: grid; gap: var(--space-3); }
+.sheet-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4);
+  padding-block-end: max(var(--space-3), env(safe-area-inset-bottom));
+  background: var(--color-surface-2);
+  border-top: 1px solid var(--color-border-subtle);
+}
+.sheet-foot .tbtn { min-height: 2.75rem; flex: 1 1 8rem; }
+@media (max-width: 40rem) {
+  dialog.sheet {
+    margin: auto 0 0 0;
+    width: 100%;
+    max-width: 100%;
+    border-radius: var(--r-chassis) var(--r-chassis) 0 0;
+  }
+}
+
+.status-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-recessed);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--r-bay);
+  font: 500 .78rem/1.3 var(--font-mono);
+  color: var(--color-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tbtn { transition: none; }
+  .tbtn:active { transform: none; }
+}
+@media (forced-colors: active) {
+  .rack-head, .chassis, .bay, .readout, .vernier-well, .led-matrix-well, .detent, .tbtn, .cal-popover, dialog.sheet {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .led[data-on] { forced-color-adjust: none; border-color: Highlight; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to instrument controls</a>
+
+<main id="main" class="bench">
+  <header class="rack-head">
+    <div class="ident">
+      <span class="badge-hw">GYRO-04</span>
+      <div>
+        <h1>Precision Telemetry &amp; Azimuth Control Bench</h1>
+        <p class="rack-sub">Tactile-recessed exemplar · Zone-tiered density · Concentric 12/4/2px radii</p>
+      </div>
+    </div>
+    <div class="head-tools">
+      <a class="tbtn" href="index.html">← Demos</a>
+      <div class="anchor-wrap">
+        <button id="calBtn" class="tbtn" type="button" aria-expanded="false" aria-controls="calPopover">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v2M8 11.5v2M2.5 8h2M11.5 8h2"/></svg>
+          <span>Calibration</span>
+        </button>
+        <div id="calPopover" class="cal-popover" role="region" aria-label="Calibration reference" hidden>
+          <h3>Anchored Calibration Offset</h3>
+          <p>Zero-point verified at <code>0.00 dB</code> / <code>48.0 kHz</code>. Visual caret stays tethered to trigger; press Escape or click outside to dismiss.</p>
+          <button id="calZeroBtn" class="tbtn tbtn--accent" type="button">Snap to 0.0 dB nominal</button>
+        </div>
+      </div>
+      <button id="sheetBtn" class="tbtn" type="button">Presets</button>
+      <button id="themeBtn" class="tbtn" type="button" aria-pressed="false">Light Bench</button>
+    </div>
+  </header>
+
+  <section class="chassis" aria-label="Primary instrument bays">
+    <!-- Left Bay: Vernier Gain + 4-Row LED Matrix -->
+    <div class="bay">
+      <div class="bay-head">
+        <h2 class="bay-title">01 / Vernier Trim &amp; 4-Row LED Peak Matrix</h2>
+        <span class="rack-sub">Major 10 · Minor 2 · Zero-jitter tabular</span>
+      </div>
+
+      <div class="telemetry-grid" aria-label="Live telemetry readouts">
+        <div class="readout">
+          <span class="readout-lbl">Trim Gain</span>
+          <output id="outGain" class="readout-val hot" for="gainSlider">+0.0<span class="unit">dB</span></output>
+        </div>
+        <div class="readout">
+          <span class="readout-lbl">Loop Latency</span>
+          <output id="outLat" class="readout-val ok" for="gainSlider">04.2<span class="unit">ms</span></output>
+        </div>
+        <div class="readout">
+          <span class="readout-lbl">Phase Drift</span>
+          <output id="outPhase" class="readout-val" for="gainSlider">0.08<span class="unit">deg</span></output>
+        </div>
+        <div class="readout">
+          <span class="readout-lbl">Headroom</span>
+          <output id="outHeadroom" class="readout-val" for="gainSlider">18.0<span class="unit">dB</span></output>
+        </div>
+      </div>
+
+      <div class="vernier-well">
+        <div class="vernier-head">
+          <label for="gainSlider">Preamp Vernier Gain (0.0 to 36.0 dB)</label>
+          <span class="rack-sub" id="vernierRead">Nominal 24.0 dB</span>
+        </div>
+        <svg class="vernier-svg" viewBox="0 0 360 44" role="img" aria-labelledby="vernier-title">
+          <title id="vernier-title">Calibrated proportional vernier scale from 0 to 36 decibels</title>
+          <g id="vernierTicks"></g>
+          <line id="vernierNeedle" class="needle" x1="234.7" y1="4" x2="234.7" y2="30"></line>
+          <polygon id="vernierHead" class="needle-head" points="229.7,2 239.7,2 234.7,8"></polygon>
+        </svg>
+        <input id="gainSlider" class="knurl-slider" type="range" min="0" max="36" step="0.5" value="24" aria-label="Preamp Vernier Gain in decibels">
+      </div>
+
+      <div class="led-matrix-well" aria-label="4-row 16-segment LED level matrix">
+        <div class="led-row">
+          <span class="led-ch">CH-A</span>
+          <div class="led-bank" data-row="0" aria-hidden="true"></div>
+          <span class="led-db" id="db0">−6.0</span>
+        </div>
+        <div class="led-row">
+          <span class="led-ch">CH-B</span>
+          <div class="led-bank" data-row="1" aria-hidden="true"></div>
+          <span class="led-db" id="db1">−7.5</span>
+        </div>
+        <div class="led-row">
+          <span class="led-ch">SYNC</span>
+          <div class="led-bank" data-row="2" aria-hidden="true"></div>
+          <span class="led-db" id="db2">−4.5</span>
+        </div>
+        <div class="led-row">
+          <span class="led-ch">BIAS</span>
+          <div class="led-bank" data-row="3" aria-hidden="true"></div>
+          <span class="led-db" id="db3">−9.0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Bay: Detent Routing Switches + Micro-Craft Spec Ledger -->
+    <div class="bay">
+      <div class="bay-head">
+        <h2 class="bay-title">02 / Detent Routing &amp; Geometry Audit</h2>
+        <span class="rack-sub">Touch-safe ≥ 44px · Recessed detents</span>
+      </div>
+
+      <div class="detent-row" role="group" aria-label="Signal path detents">
+        <button class="detent" type="button" data-detent="pad" aria-pressed="false"><span>−10 dB PAD</span><span class="pip" aria-hidden="true"></span></button>
+        <button class="detent" type="button" data-detent="hpf" aria-pressed="true"><span>80 Hz HPF</span><span class="pip" aria-hidden="true"></span></button>
+        <button class="detent" type="button" data-detent="lock" aria-pressed="true"><span>WORD LOCK</span><span class="pip" aria-hidden="true"></span></button>
+        <button class="detent" type="button" data-detent="mono" aria-pressed="false"><span>MONO SUM</span><span class="pip" aria-hidden="true"></span></button>
+      </div>
+
+      <table class="ledger">
+        <caption class="rack-sub" style="text-align:start;padding-bottom:.4rem">Active Micro-Craft Contract</caption>
+        <tbody>
+          <tr><th>Elevation regime</th><td>tactile-recessed</td></tr>
+          <tr><th>Density posture</th><td>zone-tiered</td></tr>
+          <tr><th>Concentric radii</th><td>12px → 4px → 2px</td></tr>
+          <tr><th>Micro-step gutter</th><td>2px (--space-0-5)</td></tr>
+          <tr><th>Numeric alignment</th><td>tabular + slashed-zero</td></tr>
+          <tr><th>Control border WCAG</th><td>≥ 3.0:1 (split token)</td></tr>
+          <tr><th>Mobile modal escape</th><td>100dvh + thumb footer</td></tr>
+        </tbody>
+      </table>
+
+      <div class="status-bar" role="status" aria-live="polite" id="liveStatus">
+        <span>READY · Trim +0.0 dB · 80 Hz HPF + WORD LOCK engaged</span>
+        <span>48.0 kHz / 24-bit</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="presetDialog" class="sheet" aria-labelledby="sheetTitle">
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2 id="sheetTitle">Bench Presets</h2>
+      <button id="sheetCloseTop" class="tbtn" type="button" aria-label="Close presets">Close</button>
+    </div>
+    <div class="sheet-body">
+      <p style="margin:0;color:var(--color-text-muted)">On mobile viewports this modal docks as a bottom sheet within <code>100dvh</code>, placing primary and dismiss controls inside the lower thumb zone above <code>env(safe-area-inset-bottom)</code>.</p>
+      <div class="detent-row">
+        <button class="tbtn" type="button" data-preset="0">Nominal (0.0 dB)</button>
+        <button class="tbtn" type="button" data-preset="-6">Tracking (−6.0 dB)</button>
+        <button class="tbtn" type="button" data-preset="6">Hot Drive (+6.0 dB)</button>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button id="sheetDismiss" class="tbtn" type="button">Dismiss</button>
+      <button id="sheetApply" class="tbtn tbtn--accent" type="button">Done</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  "use strict";
+  const MIN_DB = 0, MAX_DB = 36, SPAN = MAX_DB - MIN_DB;
+  const X0 = 16, X1 = 344, W = X1 - X0;
+  const ticksGroup = document.getElementById("vernierTicks");
+  const needle = document.getElementById("vernierNeedle");
+  const needleHead = document.getElementById("vernierHead");
+  const slider = document.getElementById("gainSlider");
+  const outGain = document.getElementById("outGain");
+  const outLat = document.getElementById("outLat");
+  const outPhase = document.getElementById("outPhase");
+  const outHeadroom = document.getElementById("outHeadroom");
+  const vernierRead = document.getElementById("vernierRead");
+  const liveStatus = document.getElementById("liveStatus");
+
+  // Build mathematically calibrated proportional vernier ticks (minor every 2 dB, major every 6 dB)
+  const ns = "http://www.w3.org/2000/svg";
+  for (let db = MIN_DB; db <= MAX_DB; db += 2) {
+    const x = X0 + ((db - MIN_DB) / SPAN) * W;
+    const major = db % 6 === 0;
+    const line = document.createElementNS(ns, "line");
+    line.setAttribute("x1", x.toFixed(1));
+    line.setAttribute("x2", x.toFixed(1));
+    line.setAttribute("y1", major ? "12" : "18");
+    line.setAttribute("y2", "28");
+    line.setAttribute("class", major ? "tick-major" : "tick-minor");
+    ticksGroup.appendChild(line);
+    if (major) {
+      const txt = document.createElementNS(ns, "text");
+      txt.setAttribute("x", x.toFixed(1));
+      txt.setAttribute("y", "41");
+      txt.setAttribute("text-anchor", "middle");
+      txt.setAttribute("class", "tick-lbl");
+      txt.textContent = `${db}`;
+      ticksGroup.appendChild(txt);
+    }
+  }
+
+  // Build 4x16 LED matrix
+  const banks = [...document.querySelectorAll(".led-bank")];
+  const leds = banks.map((bank) => {
+    const row = [];
+    for (let i = 0; i < 16; i++) {
+      const cell = document.createElement("span");
+      cell.className = "led";
+      bank.appendChild(cell);
+      row.push(cell);
+    }
+    return row;
+  });
+
+  const detents = { pad: false, hpf: true, lock: true, mono: false };
+
+  function renderTelemetry() {
+    const raw = parseFloat(slider.value);
+    const relTrim = raw - 24;
+    const effective = relTrim - (detents.pad ? 10 : 0);
+    const fmt = `${raw.toFixed(1)}`;
+    outGain.innerHTML = `${fmt}<span class="unit">dB</span>`;
+    vernierRead.textContent = raw === 24 ? "Nominal 24.0 dB" : `${fmt} dB${detents.pad ? " (PAD)" : ""}`;
+
+    const lat = (4.2 + Math.abs(relTrim) * 0.04 + (detents.hpf ? 0.3 : 0)).toFixed(1).padStart(4, "0");
+    outLat.innerHTML = `${lat}<span class="unit">ms</span>`;
+    const phase = (0.08 + (detents.lock ? 0 : 0.42) + Math.abs(relTrim) * 0.01).toFixed(2);
+    outPhase.innerHTML = `${phase}<span class="unit">deg</span>`;
+    const headroom = Math.max(0, 18 - effective).toFixed(1);
+    outHeadroom.innerHTML = `${headroom}<span class="unit">dB</span>`;
+
+    const x = X0 + ((raw - MIN_DB) / SPAN) * W;
+    needle.setAttribute("x1", x.toFixed(1));
+    needle.setAttribute("x2", x.toFixed(1));
+    needleHead.setAttribute("points", `${(x - 5).toFixed(1)},2 ${(x + 5).toFixed(1)},2 ${x.toFixed(1)},8`);
+
+    const offsets = [0, -1.5, 1.5, -3.0];
+    offsets.forEach((off, r) => {
+      const level = effective + off;
+      const lit = Math.max(1, Math.min(16, Math.round(((level + 24) / 36) * 16)));
+      leds[r].forEach((cell, idx) => {
+        if (idx < lit) {
+          cell.dataset.on = idx >= 14 ? "peak" : idx >= 11 ? "amber" : "green";
+        } else {
+          delete cell.dataset.on;
+        }
+      });
+      const dbOut = document.getElementById(`db${r}`);
+      const disp = level - 6;
+      dbOut.textContent = (disp >= 0 ? "+" : "−") + Math.abs(disp).toFixed(1);
+    });
+
+    const active = Object.entries(detents).filter(([, v]) => v).map(([k]) => k.toUpperCase()).join(" + ") || "DIRECT";
+    liveStatus.firstElementChild.textContent = `READY · Gain ${fmt} dB · ${active} engaged`;
+  }
+
+  slider.addEventListener("input", renderTelemetry);
+  document.querySelectorAll("[data-detent]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.detent;
+      detents[key] = !detents[key];
+      btn.setAttribute("aria-pressed", String(detents[key]));
+      renderTelemetry();
+    });
+  });
+
+  // Anchored popover toggle + Escape + outside click dismiss
+  const calBtn = document.getElementById("calBtn");
+  const calPop = document.getElementById("calPopover");
+  function closeCal() {
+    calPop.hidden = true;
+    calBtn.setAttribute("aria-expanded", "false");
+  }
+  calBtn.addEventListener("click", () => {
+    const open = calPop.hidden;
+    calPop.hidden = !open;
+    calBtn.setAttribute("aria-expanded", String(open));
+  });
+  document.getElementById("calZeroBtn").addEventListener("click", () => {
+    slider.value = "0";
+    renderTelemetry();
+    closeCal();
+    calBtn.focus();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !calPop.hidden) { closeCal(); calBtn.focus(); }
+  });
+  document.addEventListener("click", (e) => {
+    if (!calPop.hidden && !calPop.contains(e.target) && !calBtn.contains(e.target)) closeCal();
+  });
+
+  // Native <dialog> mobile-safe preset sheet
+  const dialog = document.getElementById("presetDialog");
+  const sheetBtn = document.getElementById("sheetBtn");
+  sheetBtn.addEventListener("click", () => dialog.showModal());
+  ["sheetCloseTop", "sheetDismiss", "sheetApply"].forEach((id) => {
+    document.getElementById(id).addEventListener("click", () => dialog.close());
+  });
+  document.querySelectorAll("[data-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      slider.value = btn.dataset.preset;
+      renderTelemetry();
+      dialog.close();
+    });
+  });
+
+  // Theme toggle
+  const themeBtn = document.getElementById("themeBtn");
+  themeBtn.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    themeBtn.setAttribute("aria-pressed", String(next === "light"));
+    themeBtn.textContent = next === "light" ? "Dark Bench" : "Light Bench";
+  });
+
+  renderTelemetry();
+})();
+</script>
+</body>
+</html>

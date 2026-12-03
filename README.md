@@ -5,7 +5,7 @@
 **Your AI-built UI stops looking AI-built.** TasteCheck is a set of skills for coding agents. A short design interview and a deslop pass fix the generic look. A ship gate then checks the result and says SHIP or HOLD, with evidence.
 
 <!-- release-facts:v1:start -->
-Release inventory: v1.7.1 · 20 skills · 20 canonical commands · 1 alias · 21 command files · 8 gallery systems.
+Release inventory: v2.0.0 · 20 skills · 20 canonical commands · 1 alias · 21 command files · 8 gallery systems.
 <!-- release-facts:v1:end -->
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -29,9 +29,42 @@ Skills are plain Markdown, so any agent that can read files can use them. Slash 
 
 ## Ship gate and evidence harness
 
-There is no published `audit` CLI. After install, `/tastecheckpass` is the ship gate: an agent loads the real page and returns SHIP or HOLD with evidence.
+`/tastecheckpass` is the ship gate: an agent loads the real page and returns SHIP or HOLD with evidence. The same gate also runs from the command line:
 
-At v1.7.0 the browser evidence driver is `skills/tastecheck-pass/assets/cdp-qa.mjs`, an eight-section harness: cold load, gate-audit.js, keyboard tab trace, 320px reflow, contrast samples, optional curate path, AX-tree summary, screenshots. Run it from a git checkout if you need that evidence bag. Node 22+ applies only to that driver (it uses Node's built-in WebSocket) and a local Chrome — not to `install.sh` or the skills, and not as a package floor.
+```bash
+npx @kyanitelabs/tastecheck audit http://localhost:5173   # or a local .html file or directory
+```
+
+Exit codes: `0` SHIP, `1` HOLD, `2` tool error. The audit writes `evidence.json`, screenshots and a `report.html` contact sheet to an output directory (pass one as the second argument, or it uses a fresh temp directory).
+
+The audit is a named-probe browser harness, `skills/tastecheck-pass/assets/cdp-qa.mjs`. It drives a local Chrome/Chromium over the DevTools Protocol with a throwaway profile, behind a filtering proxy that refuses requests from the page to loopback and private-network hosts. Each probe reports `pass`, `fail`, `warn`, `not_run` or `n/a` with evidence; a required probe that fails or does not run is HOLD. The probe list is the `PROBES` array at the top of that file, which is the source of truth:
+
+| Probe | Required | What it checks |
+|---|---|---|
+| `coldLoad` | yes | The page renders on a fresh load, with no hidden or stuck content |
+| `consoleCold` | yes | Console errors on that first load |
+| `keyboard` | yes | Tab order reaches the controls, with visible focus |
+| `reflow320` | yes | No horizontal overflow at 320 px |
+| `zoom400` | yes | Content survives 400% zoom |
+| `tapTargets` | yes | Touch target size |
+| `contrast` | yes | Measured text contrast |
+| `contrastModes` | no | New contrast failures under `prefers-contrast: more` and `forced-colors: active` |
+| `reducedMotion` | no | `prefers-reduced-motion` is honored |
+| `themeVariants` | yes | Light and dark renders |
+| `resources` | yes | Broken links, missing assets, refused requests |
+| `leaks` | yes | Secrets or credentials reachable from the browser, and dev or container leftovers in production copy |
+| `templateSlop` | yes | Generic AI-template tells (the only probe your taste profile affects) |
+| `shadowIframes` | no | Shadow DOM and iframe content the other probes cannot reach |
+| `textCollision` | yes | Text painted over other text |
+| `modalEscape` | yes | An open dialog at phone width whose close control is off screen and cannot be scrolled to |
+| `popoverOverlap` | yes | A floating popover, tooltip or toast that covers a primary action it is not anchored to |
+| `axisTicks` | yes | Numeric labels on a chart axis or scale that are out of order or not proportionally spaced |
+
+Each probe names the statuses that allow SHIP (for example `pass` and `warn`, or `n/a` when the subject is absent); anything else is HOLD.
+
+**v2.0.0 craft checks (Gyro).** The last four probes are new in v2.0.0. They are deterministic layout checks: text collision, mobile modal escape, detached popover overlap and proportional axis ticks. v2.0.0 also adds a production leak gate for dev and container leftovers in page copy (container paths such as `/app/...`, `INTERNAL` labels, `TODO:`/`FIXME:` notes, `[object Object]`, `NaN`, stray `undefined`), and every run writes `report.html`, a visual contact sheet of the screenshots and probe results, next to `evidence.json`.
+
+**Requirements.** The npm package needs Node 22 or newer (`engines.node >=22` in `package.json`); the harness uses Node's built-in WebSocket and a locally installed Chrome, Chromium or Edge (`CHROME_PATH` or `TASTECHECK_CHROME` picks one). `install.sh` and the Markdown skills do not need Node.
 
 ## The 20 skills
 
@@ -68,6 +101,8 @@ Three rules apply:
 - It fails closed. A required check that fails, could not run, or has no evidence is HOLD.
 - `n/a` means the subject is absent, never "not tested".
 
+The deep-lane check catalog (`skills/tastecheck-pass/assets/check-catalog.json`) also covers video artifacts: reading hold time, authored motion, readability at 960x540 and audio presence.
+
 There is a fast lane (one agent, minutes) and a deep lane (a hashed one-row-per-check ledger run by a deterministic script, with independent review on subjective rows). Subjective rows remain accountable human or agent judgment, not an objective guarantee. Details are in [`docs/VERIFICATION.md`](docs/VERIFICATION.md).
 
 ## What we've measured, and what we haven't yet
@@ -86,17 +121,80 @@ There is also a separate visual corpus (`evals/taste/`, 36 pages: 20 generic AI-
 
 "Effectiveness BLOCKED" means we have not yet shown, with a controlled comparison, that using TasteCheck produces better interfaces. An earlier attempt did not clear its threshold, and we do not claim a result until one does. Also not measured: agreement between different models or reviewers.
 
-`npm test` checks repository contracts, install, links and verification plumbing. It is engineering evidence, not an effectiveness claim.
+`npm test` checks repository contracts, install, links and verification plumbing. It does not run the Hermes plugin tests or the operator-path QA; see [`CONTRIBUTING.md`](CONTRIBUTING.md) for those. It is engineering evidence, not an effectiveness claim.
 
 ## Install
+
+From a git checkout (needs a POSIX shell; on Windows, use WSL or Git Bash):
 
 ```bash
 git clone https://github.com/KyaniteLabs/tastecheck && ./tastecheck/install.sh
 ```
 
-That is the install path. The installer links skills into `~/.agents/skills/` and into any agent skill directories it detects. For Claude Code it can also link the 21 command files (20 commands plus the `/darkmode` alias for `/theming`) into `~/.claude/commands/`. `install.sh` needs a POSIX shell. On Windows, use WSL or Git Bash.
+Or from npm (needs Node 22+, works on macOS, Linux and Windows without bash):
 
-Also: the gate has checks for video artifacts (reading time, authored motion, readability, audio presence).
+```bash
+npm install -g @kyanitelabs/tastecheck
+tastecheck install          # add --yes to also link the Claude Code commands
+```
+
+Both installers link skills into `~/.agents/skills/` and into any agent skill directories they detect. For Claude Code they can also link the 21 command files (20 commands plus the `/darkmode` alias for `/theming`) into `~/.claude/commands/`. The links point back at the checkout or the installed package, so updating it updates every agent that uses it. Use a global install rather than `npx` for `tastecheck install`: `npx` runs from a cache that can be cleared, which would break the links.
+
+The CLI (`bin/tastecheck.mjs`, shipped as the `tastecheck` binary in the npm package) has these subcommands:
+
+| Command | What it does |
+|---|---|
+| `tastecheck install [--force] [--yes \| --no-commands]` | Link the skills (and optionally the slash commands) into agent homes |
+| `tastecheck uninstall` | Remove every link the installer created |
+| `tastecheck audit <url-or-path> [out-dir] [--json]` | Run the browser ship gate; exit 0 SHIP, 1 HOLD, 2 tool error |
+| `tastecheck profile <show\|accept\|reject\|forget\|export\|import\|reset>` | Manage your local taste profile (it only affects the `templateSlop` judgment) |
+| `tastecheck calibrate` | Measure the checker's error counts; needs a repository checkout |
+| `tastecheck --version` / `tastecheck help` | Version and usage; running it with no arguments only prints help |
+
+One-off audits work without installing: `npx @kyanitelabs/tastecheck audit <url-or-path>`. The version published on npm can lag this repository; `npx @kyanitelabs/tastecheck --version` shows which one you are running.
+
+## Hermes plugin
+
+`plugins/tastecheck-hermes` is a native plugin for the [Hermes](https://github.com/NousResearch/hermes-agent) agent. It runs the same ship gate from inside Hermes and can block a task from being marked done until the gate says SHIP.
+
+```bash
+hermes plugins install KyaniteLabs/tastecheck/plugins/tastecheck-hermes
+hermes plugins enable tastecheck-hermes
+```
+
+What it adds:
+
+- **Tools:** `tastecheck_audit` (SHIP/HOLD browser audit of a URL or a page inside the session workspace), `tastecheck_profile` (read-only taste profile) and `tastecheck_version`.
+- **Completion gate:** a fail-closed hook on `kanban_complete` and `kanban_request_review`. A completion that declares frontend work (named pages or frontend sources, a `metadata.tastecheck` flag, or a card marker) is held until a fresh SHIP covers it. Completions are classified as required, exempt or indeterminate, and indeterminate frontend claims are held.
+- **Signed ledger and latch:** every verdict is written to an HMAC-signed local ledger. If a verdict cannot be written, its target is latched and stays held. Only a later SHIP or HOLD clears the latch; a tool ERROR never clears it, so an older SHIP cannot come back.
+- **Dashboard API:** `POST /roll-audit` (gate one Taste Roll column), `GET /health`, and read-only `POST /files/root`, `/files/list`, `/files/stat` and `/files/read` endpoints that let a remote Desktop read the session workspace.
+- **Desktop Taste Roll pane:** rolls design variants of your own page into side-by-side columns and stamps each one SHIP or HOLD. Column verdicts never satisfy the completion gate.
+
+The plugin's ledger and completion gate are separate from `/tastecheckpass`: a SHIP from an agent running the skill does not release a Hermes completion. Disclosures, settings and the full gate rules are in [`plugins/tastecheck-hermes/README.md`](plugins/tastecheck-hermes/README.md).
+
+## Taste rubric
+
+`/deslop` and the gate use the 2026 Slop & Craftsmanship Rubric v2, the two-era table in [`skills/deslop-ui/SKILL.md`](skills/deslop-ui/SKILL.md) with its detector catalog in [`references/anti-patterns.md`](skills/deslop-ui/references/anti-patterns.md). It treats two failures as slop:
+
+- **Generic AI tells** (the 2024 era): purple gradients, pill buttons, centered heroes, identical card grids, emoji headers.
+- **Over-simplification and missing craft** (the 2026 era): stripped-down, under-built "minimal" pages that flatten dense tools into sparse cards and skip the real work. This era also covers optical slop (non-concentric radii, jumping figures), detached overlays and trapped mobile modals, and dev leaks such as `TODO` or `undefined` in production copy.
+
+Before deleting any detail, the deslop pass runs a craftsmanship and density check, so removing the tells by removing the work does not pass. `gate-audit.js` and the browser probes check the deterministic parts of the rubric, such as sparse over-simplified card grids, non-concentric radii, text collision, modal escape and dev leaks.
+
+## Formal verification
+
+[`verification/lean/`](verification/lean/) is a Lean 4 workspace that models the gate's core rules and proves them:
+
+- **Ledger latch** ([`Latch.lean`](verification/lean/TasteCheck/Latch.lean)): the Hermes plugin's outcome state machine, ledger and completion gate. Only a SHIP or HOLD clears a latched target, and an ERROR never reopens a stale SHIP.
+- **Release gate** (`Gate.lean`): fail-closed soundness. A missing, duplicate or unknown row, or an unknown status, is HOLD.
+- **Contrast** (`Color.lean`): WCAG 2.2 luminance and contrast in exact integer arithmetic, so no ratio rounds up across 4.5:1, 3:1 or 7:1.
+- **Geometry** (`Geometry.lean`) and **eval integrity** (`EvalIntegrity.lean`): layout invariants, and blinding, protocol admission and paired-lift rules.
+
+```bash
+npm run verify:formal
+```
+
+It builds with zero warnings, rejects `sorry` and other proof escapes, checks that every theorem uses only Lean's standard axioms, and runs a Node conformance test against policy vectors exported from the proofs. You need the Lean toolchain (`elan`; the version is pinned in `lean-toolchain`). The proofs are about the models. The JS conformance test and the plugin's property tests are what tie the code to them.
 
 ## Gallery
 

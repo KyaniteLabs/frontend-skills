@@ -39,9 +39,7 @@ Fixes (type specifics also live in `web-typography`):
 - **Type:** line-height ~1.5; measure 45–75ch; **left-aligned, ragged right (never
   justify** — rivers are disorienting); generous letter/word spacing; **no long ALL-CAPS**;
   avoid italics for long runs; a clean humanist/sans or a dyslexia-friendly face.
-- **Contrast that helps, not glares:** **off-white background (e.g. #faf7f0), softened
-  ink (not #000)** — maximum black-on-white contrast can increase visual stress. Still
-  meet WCAG minimums, just don't max them with pure black/white. ⊕ (autism sensory)
+- **Contrast & glare evaluated in context (aligned with `theming`):** for sustained reading, a softened paper/ink pairing can reduce visual stress while still meeting WCAG minimums; for stark editorial or user-selected high-contrast modes, pure `#fff`/`#000` remains valid. Test in context instead of assigning one palette to a diagnosis. ⊕ (autism sensory)
 - **Plain language & chunking:** short sentences, common words, lists, summaries — reduce
   the *amount* to decode. ⊕
 - **Don't rely on reading alone:** pair text with icons/visuals; support browser/OS

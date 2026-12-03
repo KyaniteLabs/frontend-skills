@@ -3,7 +3,7 @@ description: Rewrite generic AI copy into sourced, specific human prose
 argument-hint: "[file/path or text, optional]"
 ---
 
-Load and apply the **humanize-copy** skill (`~/.agents/skills/humanize-copy/SKILL.md`).
+Load and apply the installed **humanize-copy** skill (`~/.agents/skills/humanize-copy/SKILL.md`, `.claude/skills/humanize-copy/SKILL.md`, or repo-local `skills/humanize-copy/SKILL.md`).
 
 Lock facts and regulated meaning before rewriting. Replace generic claims and stock
 cadence with sourced specifics, deliberate rhythm, and a real point of view. Show a

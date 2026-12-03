@@ -5,9 +5,14 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PATH_FIELDS = new Set(["id", "surface", "operation", "action", "expected", "fixtures"]);
 const TOP_FIELDS = new Set(["schema_version", "repository", "tested_merge_sha", "notes", "paths"]);
+/* The single list of required operator-path IDs; qa/test-catalog.mjs imports it. The 23
+ * Product QA v0 IDs plus C8 (fail-closed invalid profile import). */
 export const REQUIRED_PATH_IDS = Object.freeze([
-  "I1", "I2", "I3", "I4", "I5", "C1", "C2", "C3", "C4", "C5", "C6", "C7",
-  "G1", "G2", "G3", "U1", "U2", "U3", "U4", "U5", "U6", "U7", "H1",
+  "I1", "I2", "I3", "I4", "I5",
+  "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8",
+  "G1", "G2", "G3",
+  "U1", "U2", "U3", "U4", "U5", "U6", "U7",
+  "H1",
 ]);
 const RUNNER_FIXTURES = new Set(["empty-home", "chromium", "static-server"]);
 
@@ -111,7 +116,7 @@ export function validateCatalog(catalog, root = ROOT) {
       }
     }
   }
-  for (const required of REQUIRED_PATH_IDS) if (!ids.has(required)) throw new Error(`catalog omits required v0 path ${required}`);
+  for (const required of REQUIRED_PATH_IDS) if (!ids.has(required)) throw new Error(`catalog omits required path ${required}`);
   return catalog;
 }
 

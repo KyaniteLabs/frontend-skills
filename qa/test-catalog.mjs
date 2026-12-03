@@ -7,15 +7,11 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const catalogPath = resolve(root, "qa/operator-paths.yaml");
 assert.ok(existsSync(catalogPath), "qa/operator-paths.yaml must exist");
-const { loadCatalog, parseCatalog, validateCatalog } = await import("./catalog.mjs");
+const { REQUIRED_PATH_IDS, loadCatalog, parseCatalog, validateCatalog } = await import("./catalog.mjs");
 const catalog = loadCatalog(catalogPath);
-const required = [
-  "I1", "I2", "I3", "I4", "I5",
-  "C1", "C2", "C3", "C4", "C5", "C6", "C7",
-  "G1", "G2", "G3",
-  "U1", "U2", "U3", "U4", "U5", "U6", "U7",
-  "H1", "C8",
-];
+const required = REQUIRED_PATH_IDS;
+assert.equal(new Set(required).size, required.length, "REQUIRED_PATH_IDS has no duplicates");
+assert.ok(required.includes("C8"), "C8 (invalid profile import) is a required path");
 assert.equal(catalog.schema_version, 1);
 assert.equal(catalog.repository, "KyaniteLabs/tastecheck");
 assert.ok(Array.isArray(catalog.paths));
@@ -39,4 +35,7 @@ const escapedFixture = structuredClone(catalog);
 escapedFixture.paths[0].fixtures = ["repo:../package.json"];
 assert.throws(() => validateCatalog(escapedFixture, root), /fixture escapes repository root/);
 assert.throws(() => parseCatalog("schema_version: 1\nschema_version: 1\npaths:\n"), /duplicate field schema_version/);
+const missingC8 = structuredClone(catalog);
+missingC8.paths = missingC8.paths.filter(({ id }) => id !== "C8");
+assert.throws(() => validateCatalog(missingC8, root), /catalog omits required path C8/, "the validator and this test share one required-ID list");
 console.log(`QA catalog valid: ${ids.length} paths (${required.length} required IDs covered)`);

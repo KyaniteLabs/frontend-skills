@@ -33,18 +33,43 @@ export function evaluateTastecheckGate(attempts, contract) {
   if (expectedLedger.length === 0) errors.push("deterministic gate required_ledger_ids must be non-empty");
   if (requiredEvidence.length === 0) errors.push("deterministic gate required_evidence_fields must be non-empty");
   if (typeof preferenceLiftRequired !== "boolean") errors.push("deterministic gate preference_lift_required must be an explicit boolean");
-  const checked = (attempts ?? []).map((attempt, index) => {
+  const list = Array.isArray(attempts) ? attempts : [];
+  // P1-13: three runs means three DIFFERENT scheduled runs; a repeated receipt is one run.
+  const runKeys = list.map((attempt) => attempt?.run_id ?? null);
+  const seedKeys = list.map((attempt) => attempt?.seed ?? attempt?.requested_seed ?? null);
+  if (runKeys.some((key) => key !== null)) {
+    if (runKeys.some((key) => typeof key !== "string" || !key)) errors.push("every deterministic gate run needs a non-empty run_id when any run has one");
+    else if (new Set(runKeys).size !== runKeys.length) errors.push("deterministic gate runs must have distinct run_id values");
+  }
+  if (seedKeys.some((key) => key === null || key === undefined || key === "")) errors.push("every deterministic gate run needs a seed");
+  else if (new Set(seedKeys.map(String)).size !== seedKeys.length) errors.push("deterministic gate runs must have distinct seeds");
+  const requiredAssertions = Array.isArray(contract?.required_assertion_ids) ? [...contract.required_assertion_ids].sort() : null;
+  if (contract && contract.required_assertion_ids !== undefined && (!requiredAssertions || requiredAssertions.length === 0)) errors.push("deterministic gate required_assertion_ids must be a non-empty array when present");
+  const checked = list.map((attempt, index) => {
     const evidence = attempt?.gate_evidence;
     if (!evidence || evidence.verdict !== expectedVerdict) errors.push(`seed${attempt?.seed ?? index}: canonical verdict mismatch`);
     if (!evidence?.canonical_facts || typeof evidence.canonical_facts !== "object" || Array.isArray(evidence.canonical_facts)) errors.push(`seed${attempt?.seed ?? index}: canonical facts are required`);
-    const ledger = [...(evidence?.ledger_ids ?? [])].sort();
+    const ledgerRaw = evidence?.ledger_ids;
+    if (ledgerRaw !== undefined && !Array.isArray(ledgerRaw)) errors.push(`seed${attempt?.seed ?? index}: ledger_ids must be an array`);
+    const ledger = (Array.isArray(ledgerRaw) ? [...ledgerRaw] : []).sort();
     if (JSON.stringify(ledger) !== JSON.stringify(expectedLedger)) errors.push(`seed${attempt?.seed ?? index}: canonical ledger IDs mismatch`);
-    if (!Array.isArray(attempt?.assertions_result) || attempt.assertions_result.length === 0 || attempt.assertions_result.some((item) => item?.met !== true)) errors.push(`seed${attempt?.seed ?? index}: assertions are not all met`);
-    for (const field of requiredEvidence) if (attempt?.evidence_fields_present?.[field] !== true) errors.push(`seed${attempt?.seed ?? index}: missing evidence field ${field}`);
-    return { seed: attempt?.seed ?? attempt?.requested_seed ?? null, signature: signature(evidence), presentation_architecture: evidence?.presentation_architecture ?? null };
+    const assertions = attempt?.assertions_result;
+    if (!Array.isArray(assertions) || assertions.length === 0 || assertions.some((item) => !item || typeof item !== "object" || item.met !== true)) errors.push(`seed${attempt?.seed ?? index}: assertions are not all met`);
+    else if (requiredAssertions) {
+      const ids = assertions.map((item) => item.id);
+      if (ids.some((id) => typeof id !== "string") || new Set(ids).size !== ids.length || JSON.stringify([...ids].sort()) !== JSON.stringify(requiredAssertions)) errors.push(`seed${attempt?.seed ?? index}: assertion ids must be exactly ${requiredAssertions.join(", ")}`);
+    }
+    const present = attempt?.evidence_fields_present;
+    if (present !== undefined && (present === null || typeof present !== "object" || Array.isArray(present))) errors.push(`seed${attempt?.seed ?? index}: evidence_fields_present must be an object`);
+    for (const field of requiredEvidence) if (present?.[field] !== true) errors.push(`seed${attempt?.seed ?? index}: missing evidence field ${field}`);
+    return { run_id: attempt?.run_id ?? null, seed: attempt?.seed ?? attempt?.requested_seed ?? null, signature: signature(evidence), presentation_architecture: evidence?.presentation_architecture ?? null };
   });
   const signatures = new Set(checked.map((item) => item.signature));
   if (signatures.size > 1) errors.push("canonical verdict, ledger, or facts changed across runs");
+  if (contract?.canonical_facts !== undefined) {
+    const pinned = JSON.stringify(stable(contract.canonical_facts));
+    for (const [index, attempt] of list.entries()) if (JSON.stringify(stable(attempt?.gate_evidence?.canonical_facts ?? null)) !== pinned) errors.push(`seed${attempt?.seed ?? index}: canonical facts differ from the pinned contract facts`);
+  }
   const pass = errors.length === 0;
   return {
     schema_version: 1,

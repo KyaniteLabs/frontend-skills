@@ -14,8 +14,8 @@ the brand genuinely needs it. (Stacks are in `../assets/starter.css`; see also
 
 ## Format & delivery
 
-- **WOFF2 only.** It's the smallest format and is supported everywhere that matters.
-  Don't ship WOFF1/TTF/EOT fallbacks in 2025 unless you have a proven legacy need.
+- **WOFF2 only.** It's the smallest format and is supported across all evergreen browsers.
+  Don't ship WOFF1/TTF/EOT fallbacks unless you have a proven legacy need.
 - **Self-host** rather than using Google Fonts' CDN:
   - **Privacy/GDPR:** Google Fonts' hosted CSS exposes user IP to a third party; a
     German court ruled this can violate GDPR. Self-hosting avoids it entirely.

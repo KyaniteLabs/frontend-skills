@@ -319,6 +319,11 @@ export function checkAgainstBaseline(report) {
 
 function main() {
   const args = process.argv.slice(2);
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log("usage: node tools/calibrate/run-calibration.mjs [--quiet] [--check] [--write-baseline]\n  Scores the labeled corpus; writes dated reports under evals/calibration unless --quiet.");
+    return;
+  }
+  for (const a of args) if (!["--quiet", "--check", "--write-baseline"].includes(a)) { console.error(`unknown argument ${a}`); process.exit(2); }
   const report = runCalibration({ write: !args.includes("--quiet") });
   console.log(renderMarkdown(report).trim());
   if (args.includes("--write-baseline")) {

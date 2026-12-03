@@ -55,12 +55,11 @@ be a table?" first; often the answer is yes.
 - **Why (MP-5):** everyone must get the data. **Apply:** caption takeaway + data table +
   role/aria-label + not-color-alone + keyboard for interactive.
 
-### DR-7 · Hand off deep work
-- **Why:** don't reinvent the toolkit. **Apply:** for nine-criteria assessment / lie-factor
-  catalogue / Python publication SVGs, use `assess-graphical-excellence` and
-  `render-tufte-chart` when those specialist skills are available.
+### DR-7 · Calibrated instrumentation over decorative telemetry
+- **Why:** pro-tool meters, vernier sliders, and timelines require proportional major/minor
+  subdivisions and stable-axis live readouts. **Apply:** compute every tick from exact
+  scale math, set `tabular-nums lining-nums` + unit kerning, and throttle live announcements.
 
 ## Principle, not property
-Distills Tufte's public principles and the gnurio/tufte-vdqi-plugin's approach, extended
-with web/a11y practice. Credit Tufte (VDQI) and the plugin; never copy their prose. Your
-charts and code are your own.
+Distills Edward Tufte's public principles (VDQI), extended with web, accessibility, and
+precision instrumentation practice. Your charts and code are your own.

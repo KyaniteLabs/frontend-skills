@@ -31,9 +31,9 @@ authority prevents a safe recommendation.
 - **Contrast notes:** {measured foreground/background pairs and any remediation}
 
 ## Spacing scale and shape (→ spacing-system, components)
-- **Density:** {spacious | dense}
-- **Corner radius:** controls {0–4|8–12|16+}px · cards {…}px · intentional exceptions {none | named component + reason}
-- **Elevation:** {flat+borders | layered shadow scale}
+- **Density:** {spacious | balanced | dense | zone-tiered}
+- **Corner radius:** controls {0–4|8–12|16+}px · cards {…}px · concentric nesting `r_inner = max(0, r_outer - pad)` · intentional exceptions {none | named component + reason}
+- **Elevation / material regime:** {flat-hairline | layered-shadow | tactile-recessed | architectural-ruled}
 
 ## Motion (→ micro-motion)
 - **Level:** {restrained | lively | none}

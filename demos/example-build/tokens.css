@@ -21,7 +21,7 @@
   /* semantic (what components use) */
   --paper:var(--ink-50); --surface:var(--ink-100);
   --text:var(--ink-900); --text-muted:var(--ink-600);
-  --rule:var(--ink-200); --accent:var(--accent-700); --accent-fill:var(--accent-700);
+  --rule:var(--ink-200); --accent:var(--accent-700); --accent-fill:var(--accent-700); --accent-hover:var(--accent-800);
   --font-display:Georgia,"Times New Roman",serif;
   --font-body:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --measure:62ch;

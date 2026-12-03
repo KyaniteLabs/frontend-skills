@@ -16,8 +16,16 @@ Verdicts:
   ERROR                 could not execute
   UNSUPPORTED           no runner for the extension
 
-Probes run with --help first (safe for most CLIs), then bare, inside an
-isolated temp cwd so stray relative writes cannot touch the source tree.
+Probes run inside an isolated temp cwd AND an isolated temp HOME/TMPDIR, so stray
+writes cannot touch the source tree or the user's home.
+
+Side effects (Sol P1-19): discovery mode never runs a guessed bare invocation. It
+probes `--help` only, and `--help` must answer within the timeout (a help request
+that launches a browser, touches the network or writes files is itself a defect).
+A file can declare its own no-side-effect probe vector with a comment line:
+    // tastecheck:entry-probe --version        (args to use instead of --help)
+    // tastecheck:entry-probe none             (opt out: not a CLI)
+Explicit PATH arguments keep the legacy fallback (--help, then bare).
 
 Why a contract test and not a lint: measured 2026-11-10, a broad
 exception-swallowing lint produced 80 hits across eight plugins and caught
@@ -40,13 +48,40 @@ def runner_for(path):
     return RUNNERS.get(os.path.splitext(path)[1].lower())
 
 
+def isolated_env(d):
+    home = os.path.join(d, "home")
+    tmp = os.path.join(d, "tmp")
+    os.makedirs(home, exist_ok=True)
+    os.makedirs(tmp, exist_ok=True)
+    env = {k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "LC_ALL", "SYSTEMROOT", "COMSPEC", "PATHEXT")}
+    env.update({"HOME": home, "USERPROFILE": home, "TMPDIR": tmp, "TEMP": tmp, "TMP": tmp,
+                "TASTECHECK_ENTRY_PROBE": "1", "NO_COLOR": "1"})
+    return env
+
+
 def run(cmd, path, args, cwd, timeout):
     try:
         r = subprocess.run(cmd + [path] + args, capture_output=True, text=True,
-                           timeout=timeout, cwd=cwd, stdin=subprocess.DEVNULL)
+                           timeout=timeout, cwd=cwd, stdin=subprocess.DEVNULL,
+                           env=isolated_env(cwd))
     except (subprocess.TimeoutExpired, OSError):
         return None, ""
     return r.returncode, (r.stdout or "") + (r.stderr or "")
+
+
+PROBE_DECL = re.compile(r"^\s*(?://|#)\s*tastecheck:entry-probe\s+(.*?)\s*$", re.M)
+
+
+def declared_probe(path):
+    """None = no declaration; [] for 'none' handled by caller via the 'none' sentinel."""
+    try:
+        txt = open(path, encoding="utf-8", errors="ignore").read(20_000)
+    except OSError:
+        return None
+    m = PROBE_DECL.search(txt)
+    if not m:
+        return None
+    return ["<none>"] if m.group(1).strip() == "none" else m.group(1).split()
 
 
 def signature(code, out):
@@ -71,10 +106,31 @@ def probe(path, args, timeout):
                 "linked": run(cmd, link, args, d, timeout)}
 
 
-def check(path, timeout=10):
+def check(path, timeout=10, safe_only=False):
     base = {"path": path}
     if not runner_for(path):
         return {**base, "verdict": "UNSUPPORTED"}
+    declared = declared_probe(path)
+    if declared == ["<none>"]:
+        return {**base, "verdict": "SKIPPED", "detail": "declared not a CLI (tastecheck:entry-probe none)"}
+    if safe_only or declared is not None:
+        args = declared if declared is not None else ["--help"]
+        res = probe(path, args, timeout)
+        if res is None:
+            return {**base, "verdict": "ERROR", "detail": "cannot symlink"}
+        (dcode, dout), (lcode, lout) = res["direct"], res["linked"]
+        dsig, lsig = signature(dcode, dout), signature(lcode, lout)
+        if dcode is None:
+            return {**base, "verdict": "ERROR", "probe": args, "detail": f"{' '.join(args)} timed out after {timeout}s (a no-side-effect probe must not do work)"}
+        if lsig == "0silent" and dsig != "0silent":
+            verdict = "SILENT_BEHIND_SYMLINK"
+        elif dsig != lsig:
+            verdict = "DIVERGENT"
+        else:
+            verdict = "CONSISTENT"
+        return {**base, "verdict": verdict, "probe": args,
+                "direct": {"exit": dcode, "bytes": len(dout)},
+                "via_symlink": {"exit": lcode, "bytes": len(lout)}}
     chosen, res = None, None
     for args in (["--help"], []):
         res = probe(path, args, timeout)
@@ -106,7 +162,7 @@ def check(path, timeout=10):
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build",
              ".next", "target", "vendor", ".mypy_cache", ".pytest_cache", "tests", "test"}
 MAIN_PY = re.compile(r"^if\s+__name__\s*==\s*['\"]__main__['\"]", re.M)
-MAIN_JS = re.compile(r"process\.argv\[1\]")
+MAIN_JS = re.compile(r"process\.argv\[1\]|\bisMainEntry\s*\(\s*import\.meta\.url")
 
 
 def discover(roots):
@@ -148,14 +204,19 @@ def self_test():
             '  console.error("usage: needs --input"); process.exit(2);\n'
             '}\n'
         )
+        slow = os.path.join(d, "slow.mjs")
+        # A help request that starts real work (here: never returns) is a defect in safe mode.
+        open(slow, "w").write('setInterval(() => {}, 1000);\n')
         got = {n: check(p)["verdict"] for n, p in (("good", good), ("bad", bad))}
-    ok = got == {"good": "CONSISTENT", "bad": "SILENT_BEHIND_SYMLINK"}
+        got["slow-help"] = check(slow, timeout=2, safe_only=True)["verdict"]
+        got["bad-safe"] = check(bad, safe_only=True)["verdict"]
+    ok = got == {"good": "CONSISTENT", "bad": "SILENT_BEHIND_SYMLINK", "slow-help": "ERROR", "bad-safe": "SILENT_BEHIND_SYMLINK"}
     print(f"self-test: {'PASS' if ok else 'FAIL'} {got}")
     return 0 if ok else 1
 
 
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description="Entry-point contract check: a CLI must behave the same by real path and by symlink.")
     ap.add_argument("paths", nargs="*")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--discover", nargs="+", metavar="ROOT")
@@ -167,7 +228,7 @@ def main():
     paths = discover(args.discover) if args.discover else args.paths
     if not paths:
         ap.error("give paths, --discover ROOT, or --self-test")
-    rows = [check(p, args.timeout) for p in paths]
+    rows = [check(p, args.timeout, safe_only=bool(args.discover)) for p in paths]
     if args.json_out:
         open(args.json_out, "w").write(json.dumps(rows, indent=1))
     bad = 0

@@ -36,6 +36,10 @@ export const TELL_PATTERNS = [
   ["pill-text-cta", /^pill text CTA/],
   ["indigo-violet-gradient", /^indigo.violet gradient/],
 ];
+/* Calibration ids predate the profile ids; map them to the one canonical id per tell
+   (bin/profile.mjs TELL_ALIASES) when exchanging decisions with the taste profile. */
+export const CANONICAL_TELL_ID = Object.freeze({ "default-display-face": "safe-display-face", "pill-text-cta": "pill-cta" });
+export const canonicalTellId = (id) => CANONICAL_TELL_ID[id] || id;
 export function classifyFinding(message) {
   for (const [id, re] of TELL_PATTERNS) if (re.test(message)) return id;
   return null;
@@ -197,8 +201,20 @@ export function checkAgainstBaseline(report) {
   return { ok: problems.length === 0, problems, notes };
 }
 
+const USAGE = `usage: node tools/calibrate/run-taste-calibration.mjs [--quiet] [--check] [--write-baseline] [--report-dir <dir>]
+  Runs the labeled taste corpus through gate-audit.js in a real browser and writes dated reports.
+  --check            compare against evals/taste/baseline.json (no TP loss, no FP gain)
+  --write-baseline   overwrite the baseline with this run (deliberate refresh only)`;
+
 async function main() {
   const args = process.argv.slice(2);
+  // --help stops before any browser launch, network or write (fail_closed_check probes it).
+  if (args.includes("--help") || args.includes("-h")) { console.log(USAGE); return; }
+  const KNOWN = new Set(["--quiet", "--check", "--write-baseline", "--report-dir"]);
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--report-dir") { if (!args[i + 1]) { console.error("--report-dir needs a directory"); process.exit(2); } i++; continue; }
+    if (!KNOWN.has(args[i])) { console.error(`unknown argument ${args[i]}\n${USAGE}`); process.exit(2); }
+  }
   const flag = (f) => args.includes(f);
   const ri = args.indexOf("--report-dir");
   const reportDir = ri >= 0 ? resolve(args[ri + 1]) : DEFAULT_REPORT_DIR;

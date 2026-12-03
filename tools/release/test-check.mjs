@@ -9,6 +9,7 @@ import {
   ENGINEERING_PRODUCERS,
   GENERIC_CHECKS,
   checkEngineeringReadiness,
+  checkE2EReceipt,
   checkReleaseManifest,
   deriveEffectivenessClaim,
   PUBLIC_STATUS_RECEIPT,
@@ -236,6 +237,19 @@ rejectReceipt("tampered live artifact", "browser", () => {}, "artifact SHA-256 m
 rejectReceipt("incomplete live check set", "browser", (value) => { value.checks[0].id = "wrong-check"; }, "live check set");
 rejectReceipt("absolute command leak", "security", (value) => { value.checks[0].command = "/private/node checker.mjs"; }, "absolute executable path");
 rejectReceipt("forged generic command", "mechanical", (value) => { value.checks[0].command = "printf trust-me"; }, "command does not match the registered producer");
+
+// Sol P0-3: the standalone e2e gate applies the registered, strict, source-bound validation.
+assert.deepEqual(checkE2EReceipt(valid, io), [], "a current, pinned e2e receipt passes the standalone gate");
+{
+  const staleIo = { ...io, sourceTreeSha256: () => "b".repeat(64) };
+  assert(checkE2EReceipt(valid, staleIo).some((e) => /stale/.test(e)), "a stale e2e receipt fails the standalone gate (same rule as full verification)");
+  const repinned = structuredClone(valid);
+  repinned.engineering_readiness.required_cells.find((c) => c.id === "e2e").sha256 = "c".repeat(64);
+  assert(checkE2EReceipt(repinned, io).some((e) => /pinned SHA-256/.test(e)), "an e2e receipt that does not match its pin fails");
+  const missing = structuredClone(valid);
+  missing.engineering_readiness.required_cells = missing.engineering_readiness.required_cells.filter((c) => c.id !== "e2e");
+  assert(checkE2EReceipt(missing, io).length > 0, "a manifest without an e2e cell fails");
+}
 
 const current = JSON.parse(readFileSync(join(root, "contracts/v1/release-receipts.json"), "utf8"));
 const currentEffectiveness = deriveEffectivenessClaim(current);

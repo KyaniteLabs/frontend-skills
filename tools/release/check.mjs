@@ -186,6 +186,37 @@ function validateEngineeringReceipt(id, value, io, errors) {
   if (!validChecks || value.status !== "pass" || value.reproducible !== true) errors.push(`${id}: generic receipt must derive from registered all-pass checks`);
 }
 
+/* One registered cell: producer registry, registered path, pinned digest, assertions, strict
+   schema, current source digest, check set and artifact set. Shared by full release
+   verification and the standalone `test:e2e` mode so the two can never disagree. */
+function validateEngineeringCell(cell, io, errors) {
+  strictKeys(cell, ["id", "path", "sha256", "producer_id", "assertions"], `engineering cell ${cell?.id ?? "<unnamed>"}`, errors);
+  const producer = ENGINEERING_PRODUCERS[cell?.producer_id];
+  if (!producer) { errors.push(`${cell?.id ?? "<unnamed>"}: unregistered producer ${cell?.producer_id ?? "<missing>"}`); return; }
+  if (!io.hasCommand(producer.command)) errors.push(`${cell.id}: registered producer command is unavailable: ${producer.command}`);
+  if (cell.id !== cell.producer_id) errors.push(`${cell.id}: cell id must equal producer_id ${cell.producer_id}`);
+  if (cell.path !== producer.path) { errors.push(`${cell.id}: path is not the registered path ${producer.path}`); return; }
+  if (!sameJson(cell.assertions, producer.assertions)) errors.push(`${cell.id}: assertions must equal the registered producer assertions`);
+  const value = readPinnedJson(cell, cell.id, io, errors);
+  if (value) {
+    for (const [path, expected] of Object.entries(producer.assertions)) {
+      if (at(value, path) !== expected) errors.push(`${cell.id}: ${path}=${JSON.stringify(at(value, path))}; expected ${JSON.stringify(expected)}`);
+    }
+    validateEngineeringReceipt(cell.id, value, io, errors);
+  }
+}
+
+/** Sol P0-3: the standalone e2e gate uses the registered receipt pin and the same strict
+    validation as full release verification (stale source digest = fail). No path override. */
+export function checkE2EReceipt(manifest, ioOverrides = {}) {
+  const io = { ...defaultIo, ...ioOverrides };
+  const errors = [];
+  const cells = Array.isArray(manifest?.engineering_readiness?.required_cells) ? manifest.engineering_readiness.required_cells.filter((cell) => cell?.id === "e2e") : [];
+  if (cells.length !== 1) return [`release manifest must register exactly one e2e cell (found ${cells.length})`];
+  validateEngineeringCell(cells[0], io, errors);
+  return errors;
+}
+
 export function checkEngineeringReadiness(manifest, ioOverrides = {}) {
   const io = { ...defaultIo, ...ioOverrides };
   const errors = [];
@@ -197,22 +228,9 @@ export function checkEngineeringReadiness(manifest, ioOverrides = {}) {
   }
   const seen = new Set();
   for (const cell of section.required_cells) {
-    strictKeys(cell, ["id", "path", "sha256", "producer_id", "assertions"], `engineering cell ${cell?.id ?? "<unnamed>"}`, errors);
     if (seen.has(cell?.id)) errors.push(`${cell.id}: duplicate cell id`);
     seen.add(cell?.id);
-    const producer = ENGINEERING_PRODUCERS[cell?.producer_id];
-    if (!producer) { errors.push(`${cell?.id ?? "<unnamed>"}: unregistered producer ${cell?.producer_id ?? "<missing>"}`); continue; }
-    if (!io.hasCommand(producer.command)) errors.push(`${cell.id}: registered producer command is unavailable: ${producer.command}`);
-    if (cell.id !== cell.producer_id) errors.push(`${cell.id}: cell id must equal producer_id ${cell.producer_id}`);
-    if (cell.path !== producer.path) { errors.push(`${cell.id}: path is not the registered path ${producer.path}`); continue; }
-    if (!sameJson(cell.assertions, producer.assertions)) errors.push(`${cell.id}: assertions must equal the registered producer assertions`);
-    const value = readPinnedJson(cell, cell.id, io, errors);
-    if (value) {
-      for (const [path, expected] of Object.entries(producer.assertions)) {
-        if (at(value, path) !== expected) errors.push(`${cell.id}: ${path}=${JSON.stringify(at(value, path))}; expected ${JSON.stringify(expected)}`);
-      }
-      validateEngineeringReceipt(cell.id, value, io, errors);
-    }
+    validateEngineeringCell(cell, io, errors);
   }
   for (const id of Object.keys(ENGINEERING_PRODUCERS)) if (!seen.has(id)) errors.push(`${id}: missing registered producer cell`);
   if (seen.size !== Object.keys(ENGINEERING_PRODUCERS).length) errors.push("engineering_readiness must contain the complete six-cell producer registry");
@@ -313,11 +331,11 @@ function claims() {
 }
 
 function checkE2E() {
-  const path = process.env.TASTECHECK_E2E_RECEIPT ?? "evals/receipts/v1/e2e.json";
-  if (!existsSync(join(root, path))) return [`missing live e2e receipt cell ${path}`];
-  const receipt = load(path);
-  if (receipt.executed !== true || receipt.status !== "pass") return [`e2e receipt is not an executed pass: ${path}`];
-  return [];
+  if (process.env.TASTECHECK_E2E_RECEIPT) return ["TASTECHECK_E2E_RECEIPT is no longer honored: the registered receipt pin in contracts/v1/release-receipts.json is authoritative"];
+  let manifest;
+  try { manifest = load("contracts/v1/release-receipts.json"); }
+  catch (error) { return [`cannot read the release receipt manifest: ${error.message}`]; }
+  return checkE2EReceipt(manifest);
 }
 
 function main() {

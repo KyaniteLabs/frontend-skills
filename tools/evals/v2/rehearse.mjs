@@ -181,12 +181,19 @@ export function rehearse({
   const controlRoot = join(tempRoot, "control");
   const secretRoot = join(tempRoot, "sealed");
   const phases = [];
-  let worktreesAdded = false;
+  // Sol P1-23: journal each worktree the moment it is acquired, so a failure while adding the
+  // second one still removes the first. Both source objects are checked before allocation.
+  const acquiredWorktrees = [];
   const originalFetch = globalThis.fetch;
   try {
-    addExactWorktree(repoRoot, baselineRoot, BASELINE_REVISION);
-    addExactWorktree(repoRoot, candidateRoot, CANDIDATE_REVISION);
-    worktreesAdded = true;
+    for (const [label, revision] of [["baseline", BASELINE_REVISION], ["candidate", CANDIDATE_REVISION]]) {
+      try { git(["-C", repoRoot, "cat-file", "-e", `${revision}^{commit}`]); }
+      catch { throw new Error(`rehearsal ${label} revision ${revision} is not present in this checkout (fetch the pinned history first)`); }
+    }
+    for (const [path, revision] of [[baselineRoot, BASELINE_REVISION], [candidateRoot, CANDIDATE_REVISION]]) {
+      acquiredWorktrees.push(path); // registered before `git worktree add` so a partial add is cleaned too
+      addExactWorktree(repoRoot, path, revision);
+    }
     if (dirtySourceRoot) writeFileSync(join(candidateRoot, "qa-dirty-source.txt"), "must reject before admission\n");
     const sourceRoots = swapSourceRoots
       ? { baseline: candidateRoot, candidate: baselineRoot }
@@ -434,11 +441,9 @@ export function rehearse({
     };
   } finally {
     globalThis.fetch = originalFetch;
-    if (worktreesAdded) {
-      removeWorktree(repoRoot, baselineRoot);
-      removeWorktree(repoRoot, candidateRoot);
-    }
+    for (const path of acquiredWorktrees.reverse()) removeWorktree(repoRoot, path);
     rmSync(tempRoot, { recursive: true, force: true });
+    if (acquiredWorktrees.length) { try { git(["-C", repoRoot, "worktree", "prune"]); } catch { /* cleanup only */ } }
   }
 }
 

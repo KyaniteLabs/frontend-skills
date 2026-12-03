@@ -6,9 +6,9 @@ established neurodivergent-design practice. Credited, not copied.
 
 ## Meta-patterns
 
-### MP-1 · Cognitive cost is the thing to minimize
-Every word, surprise, distraction, and memory demand taxes attention and comprehension.
-**Consequence:** default to *less* — less text, fewer steps, fewer changes, less to recall.
+### MP-1 · Extraneous cognitive cost is the thing to minimize
+Every unnecessary word, surprise, distraction, and memory demand taxes attention and comprehension.
+**Consequence:** eliminate extraneous cognitive friction (ambiguous labels, forced recall, surprise state jumps) while **preserving essential domain complexity, telemetry, and pro-tool controls** (never flatten expert workstations into sparse empty cards).
 
 ### MP-2 · Technical access ≠ cognitive access
 A page can be perfect on contrast/keyboard/screen-reader (a11y-pass) and still be
@@ -26,7 +26,7 @@ no auto-changes, no autoplay, calm-by-default, with user control over motion/sen
 
 ### MP-5 · Reading load is removable
 Dyslexic difficulty scales with the *amount* and *presentation* of text. **Consequence:**
-reduce text (plain + chunked) and fix presentation (spacing, ragged-left, off-white) — and
+reduce text (plain + chunked) and fix presentation (spacing, flush-start / ragged-end alignment, glare-checked surfaces) — and
 never rely on reading alone.
 
 ### MP-6 · Don't make people remember; don't make people hurry
@@ -55,9 +55,9 @@ forward, show don't recall, and remove or extend time limits.
 - **Why (MP-4):** ADHD distraction + autism overload. **Apply:** motion off/subtle +
   stoppable; reduced-motion; low-chroma fields; no flashing/vibrating pairs.
 
-### DR-6 · Dyslexia-aware reading + off-white, not glare
-- **Why (MP-5):** reading load. **Apply:** 1.5 line-height, 45–75ch, ragged-left, no
-  all-caps/justify, off-white ground + softened ink, read-aloud-friendly, icons + text.
+### DR-6 · Dyslexia-aware reading + glare-checked surfaces
+- **Why (MP-5):** reading load. **Apply:** 1.5 line-height, 45–75ch, flush-start / ragged-end alignment, no
+  all-caps/justify, glare-checked surface/ink pairing (aligned with `theming` context rather than a blanket `#fff`/`#000` ban), read-aloud-friendly, icons + text.
 
 ### DR-7 · Forgive and reassure
 - **Why (MP-1/MP-6):** anxiety + error cost. **Apply:** undo, clear fix-oriented errors,

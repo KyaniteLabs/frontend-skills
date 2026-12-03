@@ -13,15 +13,14 @@ brightness and preference settings instead of assigning one palette to a diagnos
 - **Ink:** choose black or near-black, then measure every real pair.
 - **Neutrals:** true and hue-biased neutrals are both valid when their role is explicit.
 
-## Elevation in light = shadow + slightly-darker/whiter surfaces
-Opposite of dark. In light, raised surfaces can be pure white over an off-white ground,
-plus a soft real shadow:
+## Elevation in light = monotonic surface steps + chosen material regime
+Opposite of dark. In light, raised surfaces step monotonically lighter toward `#ffffff` over a grounded base, while recessed wells step darker:
 ```css
---color-bg:#faf7f0; --color-surface-1:#ffffff; --color-surface-2:#fbf9f4;
+--color-surface-recessed:#ede8dd; --color-bg:#f6f3ec;
+--color-surface-1:#fbf9f4; --color-surface-2:#ffffff;
 --shadow-card:0 1px 2px rgb(0 0 0 / .06); --shadow-float:0 10px 30px rgb(0 0 0 / .12);
 ```
-Keep one elevation scale; most surfaces flat with a hairline border, depth reserved for
-floating UI.
+Commit to one elevation/material regime (`flat-hairline`, `layered-shadow`, `tactile-recessed`, or `architectural-ruled`) that fits the product domain—do not flatten tactile or recessed workstation surfaces into generic flat boxes. Split `--color-border-subtle` (hairlines) from `--color-border-control` (≥3:1 WCAG 1.4.11 for inputs and buttons).
 
 ## Accent contrast in light
 - Accent **text/links** on the light ground need ≥4.5:1 — that usually means a *deeper*

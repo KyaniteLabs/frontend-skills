@@ -30,7 +30,7 @@
     "body_size_rem": { "min": 1.0, "max": 1.125 },
     "density_scale": { "min": 0.85, "max": 1.15 },
     "texture_opacity_pct": { "min": 0, "max": 5 },
-    "corner_radius_px": { "allowed": [0, 2, 4, 6] },
+    "corner_radius_px": { "allowed": [0, 2, 4, 6, 8, 10, 12], "role_guidance": "0-2 brutalist/editorial, 4-6 technical/instrument, 8-12 warm humanist; apply concentric nesting r_inner = max(0, r_outer - pad)" },
     "accent_count": { "max": 1 },
     "section_rhythm": { "allowed": ["compact", "standard", "airy"] }
   },
@@ -40,7 +40,7 @@
     "contrast": "Body text < 4.5:1 or UI < 3:1 on actual rendered surfaces",
     "spacing": "No spacing scale — arbitrary margins/padding with no token system",
     "states": "Interactive elements missing hover/focus/active/disabled/loading states",
-    "tells": "Named AI slop patterns present (purple gradient, centered hero, 3 equal cards, pill buttons, glassmorphism)",
+    "tells": "2024 and 2026 AI slop patterns present (purple gradient, centered hero, 3 equal cards, pill CTA default, glassmorphism, over-simplification flattening of pro-tools, faux-Linear flat teal/bento boilerplate, detached overlays, dev-artifact leaks)",
     "accessibility": "Missing alt text, unlabeled controls, broken heading order, viewport zoom lock",
     "structure": "Missing main landmark, no skip link, no focus-visible treatment"
   },
@@ -60,6 +60,6 @@
     "_description": "Constraints between dimensions to prevent incoherent rolls. The generation step must respect these.",
     "density_rhythm": "compact pairs with metronomic; airy pairs with syncopated or asymmetrical; standard is universal",
     "aesthetic_motion": "brutalist and operational pair with restrained or none; maximalist and humanist tolerate kinetic",
-    "color_mode_accent": "in dark mode, accent lightness floor is 0.60 OKLCH; in light mode, ceiling is 0.72"
+    "color_mode_accent": "in dark mode, accent lightness floor is 0.60 OKLCH; in light mode, text-accent lightness ceiling is 0.52 OKLCH (solid fills up to 0.68 OKLCH only when paired with dark ink >= 4.5:1)"
   }
 }

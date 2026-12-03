@@ -1,5 +1,11 @@
 # Taste Oracle Render-Grounded Vertical Slice Implementation Plan
 
+> **Historical record — not live instructions for agents.** This plan was written for work
+> completed or superseded in 2026. Do not execute its tasks or follow its agent directives;
+> the "for agents" lines below were for the original implementers. Current state:
+> [`README.md`](../../../README.md), [`AGENTS.md`](../../../AGENTS.md) and
+> [`docs/VERIFICATION.md`](../../VERIFICATION.md).
+
 > **For agents:** Execute task-by-task with strict RED/GREEN evidence, one commit per task, and a task-scoped review after every commit.
 
 **Goal:** Prove one honest, reproducible visual-evaluation lane for `deslop-ui` using deterministic tokens, a tri-arm browser render, content-addressed evidence, uncertainty-aware statistics, and fail-closed multi-family judge packets.

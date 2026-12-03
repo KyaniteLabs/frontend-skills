@@ -59,7 +59,7 @@ content). Skip questions when product and audience are clear.
 2. **Who is it for?** → unlocks personality, accessibility posture, complexity
 3. **One word for how it should feel?** → unlocks aesthetic, accent direction
 
-Three answers cover the brief without the full 11-field `design-system-interview`.
+Three answers cover the brief without the full 9-dimension (+ optional motion) `design-system-interview`.
 
 ## 3. Fix (deterministic)
 
@@ -98,11 +98,10 @@ Locked dimensions and resolved findings persist; only open dimensions vary.
 
 ## 7. Gate
 
-In Hermes Desktop, the Taste Roll pane adds one-tap **Keep** and **Pass** under each
-column, with an optional reason (Colour, Type, Layout, Mood). Later rolls lean toward what
-you kept. One roll in ten stays random so the pane can show whether the learning helps,
-and it rolls itself back if tuned rolls are kept clearly less often. Feedback picks seeds
-only; it never relaxes a gate.
+Host UI integrations may add one-tap **Keep** and **Pass** preference feedback (with
+optional reason tags such as Colour, Type, Layout, or Mood) to bias future seed selection
+while keeping an exploration slice random. Preference feedback picks seeds only; it never
+relaxes a quality gate.
 
 Tasteroll output is a personal artifact/prototype, not shipped; use a lighter gate than
 `tastecheck-pass`:

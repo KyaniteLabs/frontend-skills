@@ -78,7 +78,7 @@ export function buildValidLedger({ artifactRoot = ROOT, artifactPath = "tools/sm
           : members.map((member) => ({
             subject_id: member.id,
             ...Object.fromEntries(check.observation.fields.map((field) => [field, check.observation.type === "contrast"
-              ? [{ kind: "body", ratio: 7.2, foreground: "#111", background: "#fff", theme: "light" }]
+              ? [{ kind: "body", ratio: 18.88, foreground: "#111", background: "#fff", theme: "light" }]
               : true])),
           })),
       },

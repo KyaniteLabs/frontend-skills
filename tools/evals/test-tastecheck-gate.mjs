@@ -70,7 +70,19 @@ const missingLiftPolicy = evaluateTastecheckGate([
 ], { ...contract, preference_lift_required: undefined });
 assert.equal(missingLiftPolicy.release_eligible, false, "deterministic contract must explicitly declare lift policy");
 
-console.log("tastecheck deterministic gate tests: 4 passed");
+// P1-13: one receipt repeated three times is one run, not three.
+const repeated = evaluateTastecheckGate([run(101, "failure-first queue"), run(101, "failure-first queue"), run(101, "failure-first queue")], contract);
+assert.equal(repeated.release_eligible, false, "a repeated deterministic receipt cannot pass as three runs");
+const dupRunIds = evaluateTastecheckGate([{ ...run(101, "a"), run_id: "r1" }, { ...run(202, "b"), run_id: "r1" }, { ...run(303, "c"), run_id: "r3" }], contract);
+assert.equal(dupRunIds.release_eligible, false, "duplicate run_id values block");
+const malformedAssertions = evaluateTastecheckGate([{ ...run(101, "a"), assertions_result: "yes" }, run(202, "b"), run(303, "c")], contract);
+assert.equal(malformedAssertions.release_eligible, false, "non-array assertions are an error, not a throw");
+const exactAssertions = evaluateTastecheckGate([run(101, "a"), run(202, "b"), run(303, "c")], { ...contract, required_assertion_ids: ["cold-load-trace"] });
+assert.equal(exactAssertions.release_eligible, false, "assertions without the pinned ids do not prove the required assertions ran");
+const pinnedFacts = evaluateTastecheckGate([run(101, "a"), run(202, "b"), run(303, "c")], { ...contract, canonical_facts: { hidden_error: false } });
+assert.equal(pinnedFacts.release_eligible, false, "facts differing from the pinned canonical facts block");
+
+console.log("tastecheck deterministic gate tests: 9 passed");
 
 // W3 release-gate contract tests. These use a committed HTML fixture as the
 // real artifact and deliberately exercise the fail-closed edges of the new
@@ -106,7 +118,7 @@ function makeEvidence(check, status = "pass", overrides = {}) {
   const evidence = {
     mode,
     summary: `${check.label} evidence for ${status}`,
-    details: { observations: status === "n/a" ? [] : members.map((member) => ({ subject_id: member.id, ...Object.fromEntries(check.observation.fields.map((field) => [field, check.observation.type === "contrast" ? [{ kind: "body", ratio: 7.2, foreground: "#111", background: "#fff", theme: "light" }] : true])) })) },
+    details: { observations: status === "n/a" ? [] : members.map((member) => ({ subject_id: member.id, ...Object.fromEntries(check.observation.fields.map((field) => [field, check.observation.type === "contrast" ? [{ kind: "body", ratio: 18.88, foreground: "#111", background: "#fff", theme: "light" }] : true])) })) },
     ...(status === "n/a" ? { subject: check.applicability.subject, subject_absent: true } : {}),
     ...overrides,
   };
@@ -192,9 +204,55 @@ assert.equal(lightOnLightReport.verdict, "HOLD", "computed foreground/background
 const contrastControlRows = structuredClone(validRows);
 const contrastControlRow = contrastControlRows.find((row) => row.check_id === contrastCheck.id);
 const contrastControlPair = contrastControlRow.evidence.details.observations[0].pairs[0];
-Object.assign(contrastControlPair, { ratio: 7.2, foreground: "#111111", background: "#ffffff", theme: "light" });
+Object.assign(contrastControlPair, { ratio: 18.88, foreground: "#111111", background: "#ffffff", theme: "light" });
 contrastControlRow.evidence.sha256 = hashEvidence(contrastControlRow.evidence);
 assert.equal(evaluateReleaseGate({ ...validLedger, rows: contrastControlRows }, gateOptions).verdict, "SHIP", "dark text on white passes computed contrast control");
+
+// Sol P0-1 / Neon P1-16: a declared ratio is a claim; it must match the colors (±0.05).
+const forgedRatioRows = structuredClone(validRows);
+const forgedRatioRow = forgedRatioRows.find((row) => row.check_id === contrastCheck.id);
+Object.assign(forgedRatioRow.evidence.details.observations[0].pairs[0], { ratio: 21, foreground: "#595959", background: "#ffffff", theme: "light" });
+forgedRatioRow.evidence.sha256 = hashEvidence(forgedRatioRow.evidence);
+const forgedRatioReport = evaluateReleaseGate({ ...validLedger, rows: forgedRatioRows }, gateOptions);
+assert.equal(forgedRatioReport.verdict, "HOLD", "a passing pair with a forged ratio (21 claimed, 7.0 measured) is rejected");
+assert(forgedRatioReport.validation.errors.some((e) => /disagrees with the ratio computed/.test(e)), "forged ratio is named in validation errors");
+for (const [label, fg, ratio] of [["space-separated rgb()", "rgb(17 17 17)", 18.88], ["rgb() / 1 alpha", "rgb(17 17 17 / 1)", 18.88], ["oklch()", "oklch(0.2 0 0)", 16.75]]) {
+  const rows = structuredClone(validRows);
+  const row = rows.find((r) => r.check_id === contrastCheck.id);
+  const pair = row.evidence.details.observations[0].pairs[0];
+  Object.assign(pair, { foreground: fg, background: "#ffffff", theme: "light" });
+  const { parseOpaqueColor } = await import("../../skills/tastecheck-pass/assets/release-gate.mjs");
+  const lum = (c) => c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  pair.ratio = Math.round(((1 + 0.05) / (lum(parseOpaqueColor(fg)) + 0.05)) * 100) / 100;
+  row.evidence.sha256 = hashEvidence(row.evidence);
+  assert.equal(evaluateReleaseGate({ ...validLedger, rows }, gateOptions).verdict, "SHIP", `${label} colors are parsed and verified (${fg} → ${pair.ratio}; expected about ${ratio})`);
+}
+{
+  const rows = structuredClone(validRows);
+  const row = rows.find((r) => r.check_id === contrastCheck.id);
+  Object.assign(row.evidence.details.observations[0].pairs[0], { ratio: 4.6, foreground: "oklch(0.62 0.16 95)", background: "#ffffff", theme: "light" });
+  row.evidence.sha256 = hashEvidence(row.evidence);
+  assert.equal(evaluateReleaseGate({ ...validLedger, rows }, gateOptions).verdict, "HOLD", "an out-of-sRGB-gamut oklch() color is refused, not silently clipped");
+}
+
+// Neon P1-16.3: provenance is hashed as supplied (before redaction), so markup-like characters
+// in a runtime name cannot turn into a false hash mismatch.
+{
+  const gateMod = await import("../../skills/tastecheck-pass/assets/release-gate.mjs");
+  const rows = structuredClone(validRows);
+  for (const row of rows) {
+    row.provenance.browser = { ...row.provenance.browser, name: "chromium<headless>" };
+    row.provenance.sha256 = gateMod.hashProvenance(row.provenance);
+  }
+  const report = evaluateReleaseGate({ ...validLedger, rows }, gateOptions);
+  assert.equal(report.validation.provenance_hashes_verified, true, `provenance with "<" verifies against its raw hash (${report.validation.errors.slice(0, 2).join("; ")})`);
+  assert(!JSON.stringify(report.rows).includes("chromium<headless>"), "emitted provenance is still redacted");
+  assert.equal(report.authority.level, "advisory", "an unattested local ledger is labeled advisory");
+  // Sol P1-25 / Neon P1-16.2: media and inline-style assets are part of the dependency closure
+  const refs = gateMod.linkedReferences(`<img src="a.png" srcset="b.png 1x, c.png 2x"><picture><source srcset="d.avif"></picture><video poster="e.jpg"><source src="f.mp4"></video><audio src="g.mp3"></audio><style>@font-face{src:url("fonts/h.woff2")} .x{background:url(i.svg)}</style><div style="background-image:url('j.webp')"></div><!-- <img src="ignored.png"> --><img src="https://cdn.example/k.png">`, ".html");
+  for (const want of ["a.png", "b.png", "c.png", "d.avif", "e.jpg", "f.mp4", "g.mp3", "fonts/h.woff2", "i.svg", "j.webp"]) assert(refs.includes(want), `dependency discovery includes ${want} (got ${refs.join(",")})`);
+  assert(!refs.includes("ignored.png") && !refs.some((r) => r.includes("cdn.example")), "commented-out and remote references are excluded from the local closure");
+}
 
 const transparentTextRows = structuredClone(validRows);
 const transparentTextRow = transparentTextRows.find((row) => row.check_id === contrastCheck.id);

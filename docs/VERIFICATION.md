@@ -1,7 +1,7 @@
 # Verification
 
 <!-- release-facts:v1:start -->
-Release inventory: v1.7.1 · 20 skills · 20 canonical commands · 1 alias · 21 command files · 8 gallery systems.
+Release inventory: v2.0.0 · 20 skills · 20 canonical commands · 1 alias · 21 command files · 8 gallery systems.
 <!-- release-facts:v1:end -->
 
 ## BLUF
@@ -21,10 +21,13 @@ Public copy can be checked independently with:
 node tools/release/check-effectiveness-claims.mjs
 ```
 
-Use both verification layers for a release:
+Use these verification layers for a release:
 
 1. **Repeatable local gate:** `npm test`
-2. **Manual/browser QA:** render the static pages in a real browser and do the checks below
+2. **Hermes plugin suite:** the commands under [Hermes plugin](#hermes-plugin) (not part of `npm test`)
+3. **Operator-path QA:** `bash qa/run.sh` (24 operator paths, real browser; not part of `npm test`)
+4. **Formal models:** `npm run verify:formal` (Lean 4 proofs in `verification/lean/`)
+5. **Manual/browser QA:** render the static pages in a real browser and do the checks below
 
 Do not claim "accessible", "zero contrast failures", "all agents auto-trigger", or "all
 samples are identical" unless the relevant gate below was actually run and the evidence is
@@ -92,6 +95,86 @@ GitHub Pages:
 - The data-viz table has one row per plotted SVG point and the chart has title/description text.
 - Generic live-copy tells are absent from the improved site.
 - Responsive/theming foundations are present, including OKLCH tokens and mobile layout guards.
+
+`npm test` does not cover the Hermes plugin, the operator-path QA or the Lean models.
+The sections below list those commands.
+
+## Browser harness
+
+`tastecheck audit` runs `skills/tastecheck-pass/assets/cdp-qa.mjs`, a named-probe CDP
+harness. Its `PROBES` array is the source of truth for probe names, which are required,
+and which statuses allow SHIP; the README has a table. v2.0.0 adds deterministic craft
+probes (`textCollision`, `modalEscape`, `popoverOverlap`, `axisTicks`), a production
+leak gate for dev and container leftovers in page copy, and a `report.html` visual
+contact sheet beside `evidence.json`. `npm run test:cdp-qa` runs its tests (CI runs it in
+the oracle job; it is not part of `npm test`).
+
+## Hermes plugin
+
+`plugins/tastecheck-hermes` has its own suite. CI runs exactly these commands:
+
+```bash
+node tools/hermes/sync-plugin-vendor.mjs --check
+uv run --no-project --with pytest==9.2.0 --with fastapi --with pydantic --with hypothesis python -m pytest plugins/tastecheck-hermes/tests -q
+# from plugins/tastecheck-hermes/desktop:
+node build.mjs --check
+node --import ./tests/register.mjs --test tests/harness.test.mjs tests/column-gate.test.mjs
+node --test tests/unified.test.mjs
+```
+
+CI also runs the Python suite against pinned real Hermes runtimes with
+`TASTECHECK_REQUIRE_RUNTIME=1`, so runtime-dependent tests cannot skip silently.
+
+- The vendor check fails when the plugin's copy of the CLI (`vendor/`) differs from
+  `bin/*` or `skills/tastecheck-pass/assets/*`. Fix it with
+  `node tools/hermes/sync-plugin-vendor.mjs`.
+- `build.mjs --check` fails when `desktop/plugin.js` is not the build of
+  `desktop/src/pane.js` plus the pinned theme. Edit `src/pane.js` and run `node build.mjs`.
+- The Python tests cover the completion gate (required/exempt/indeterminate
+  classification, content-digest and sub-second mtime binding), the signed ledger and its
+  latch, URL credential redaction, the closed evidence schema, the dashboard
+  `/roll-audit` and `/files/*` endpoints, process-tree cleanup and the vendored CLI.
+- The Desktop tests run the real built `plugin.js` against clean-room SDK and React
+  stubs. They prove the pane's own logic, not a live Desktop integration.
+
+## Operator-path QA
+
+`bash qa/run.sh` runs the 24 operator paths in `qa/operator-paths.yaml` (installer, CLI,
+profile, audit and page paths) in throwaway homes and fresh browser contexts. A path that
+times out is reported as a failure, and each audit's process tree is cleaned up. See
+[`qa/README.md`](../qa/README.md). `npm run test:qa-catalog` only validates the catalog
+and runner; it is part of `npm test`.
+
+## Formal models
+
+[`verification/lean/`](../verification/lean/) is a Lean 4 workspace (toolchain pinned in
+`lean-toolchain`). Its modules:
+
+- [`Latch.lean`](../verification/lean/TasteCheck/Latch.lean): the Hermes plugin's audit
+  outcome state machine, ledger, write-failure latch and completion gate. It proves that
+  only a SHIP or HOLD clears a latched target and that an ERROR never reopens a stale SHIP.
+- `Gate.lean`: fail-closed release-gate soundness (exactly one accepted row per catalog
+  check; missing, duplicate, unknown-check and unknown-status rows HOLD).
+- `Color.lean`: WCAG 2.2 luminance and contrast in exact integer arithmetic, with a
+  kernel-certified sRGB table, so no verdict rounds up across 4.5:1, 3:1 or 7:1.
+- `Geometry.lean`: concentric radii and type-scale separation.
+- `EvalIntegrity.lean`: blinding bijections, protocol-digest admission and paired-lift rules.
+
+Run:
+
+```bash
+npm run verify:formal
+```
+
+This runs `verification/lean/verify.sh`: `lake build` with zero warnings, a scan for
+`sorry` and other proof escapes, a check that every theorem is listed in the axiom audit
+and uses only Lean's standard axioms, a freshness check of the exported
+`policy-vectors.json`, and `tools/test/test-lean-conformance.mjs`, which checks the JS
+implementation against those vectors.
+
+The proofs are about the models. The conformance test ties the JS contrast and gate code
+to them; the plugin's property tests check that the Python implementation follows the
+same latch transitions.
 
 ## Browser QA Checklist
 
@@ -195,12 +278,11 @@ Secondary integration harness evidence:
 - `skills/a11y-pass/assets/audit.js`: 0 measured failures, 0 warnings on desktop and mobile.
 - Manual keyboard check: skip link, nav link, and theme button receive visible 3px focus outlines.
 
-## Current evidence — 2026-09-14
+## Historical note — 2026-09-14
 
-- Repo at the 4f3c48c-era surface-truth pass (this PR): the mechanical battery
-  is green (33 eval tests + gate-audit + browser lane; receipts: hq
-  `docs/cto/2026-09-14-tastecheck/SKILL-BATTERY-VERIFY.md`).
-- Release receipts remain stale-until-rerun pending `npm run finalize` (which
-  this PR runs); the projected release status above stays UNVERIFIED and
-  Effectiveness stays BLOCKED until the registered producers rerun at the final
-  source.
+- At the 4f3c48c-era surface-truth pass, the mechanical battery was green (33 eval
+  tests, gate-audit and the browser lane). The detailed receipt was an internal file
+  and is no longer in this repository.
+- Release receipts were stale until `npm run finalize` reran the registered producers at
+  the final source. The current projected status is the generated block at the top of
+  this file; Effectiveness stays BLOCKED.

@@ -24,7 +24,7 @@
 - **Accent:** oxblood, H=25. Text/link uses accent-700; fills accent-600/700.
 - **Neutrals:** warm (H=70), tiny chroma — ivory paper (ink-50) to near-black ink (ink-900).
 - **NOT** indigo→violet; ONE dominant accent, neutrals do the work.
-- **Verified pairs:** body 18.8:1, muted 16.9:1, oxblood text 14:1, oxblood UI 9.9:1, paper-on-oxblood 14:1. All ≥ WCAG AA.
+- **Verified pairs (exact WCAG 2.2 OKLCH→sRGB luminance):** body 18.01:1, muted 8.11:1, oxblood text 7.33:1, oxblood UI 5.25:1, paper-on-oxblood 7.33:1, paper-on-hover 10.11:1. All ≥ WCAG AA.
 
 ## Shape & density
 - **Density:** spacious (luxury = whitespace). **Corners:** sharp, 2px (never pill).

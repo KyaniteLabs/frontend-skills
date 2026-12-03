@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modal escape fixed</title>
+<style>
+  body { margin: 0; background: #fbfaf7; color: #1d1b16; font: 18px/1.5 Georgia, serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { font-size: 2rem; margin: 0 0 1rem; }
+  button { min-height: 44px; min-width: 44px; padding: 0 1rem; font: inherit; color: #0b5a4a; background: #fbfaf7; border: 2px solid #0b5a4a; border-radius: 4px; }
+  button:focus-visible { outline: 3px solid #0b5a4a; outline-offset: 2px; }
+  .scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); }
+  .sheet { position: fixed; top: 0; left: 0; width: 100%; max-height: 100dvh; background: #fbfaf7; color: #1d1b16; padding: 1rem; box-sizing: border-box; }
+  .sheet .close { position: absolute; top: 8px; right: 8px; }
+  .sheet p { margin: 3.5rem 0 0; max-width: 18rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Modal escape fixed</h1>
+<p>Page behind the sheet.</p><div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="t"><h2 id="t">Settings</h2><button type="button" class="close" aria-label="Close settings">✕ CLOSE</button><p>Sheet content.</p></div>
+</main>
+</body>
+</html>

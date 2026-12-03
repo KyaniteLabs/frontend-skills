@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import PLUGIN_DIR, FakeCtx, fetching_cli, page, put_entry
+from conftest import EVIDENCE_HELPER, PLUGIN_DIR, FakeCtx, fetching_cli, page, put_entry
 
 
 def _done(**kw):
@@ -288,7 +288,8 @@ def test_roll_audit_records_once_as_roll_audit_and_never_lifts_gate(plugin, ws, 
     api = _dashboard(monkeypatch)
     half = api._load_agent_half()
     script = tmp_path / "fake_roll_cli.py"
-    script.write_text("import json, os, sys, time, subprocess\n" + fetching_cli("SHIP"), encoding="utf-8")
+    script.write_text("import json, os, sys, time, subprocess\n" + EVIDENCE_HELPER + fetching_cli("SHIP"),
+                      encoding="utf-8")
     half._ctx = FakeCtx({"tastecheck_command": f"{sys.executable} {script}"})
     res = api.roll_audit(api.RollAuditRequest(html="<html><body>column</body></html>", label="r1"))
     assert res.verdict == "SHIP", res

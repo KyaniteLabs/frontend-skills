@@ -15,13 +15,39 @@
  *
  * Usage:
  *   node tools/evals/check-paired.mjs [--check paired|lift|diversity|anti-slop|all]
+ *                                     [--receipts <dir>] [--no-write]
+ *
+ * Fail-closed (Sol P0-4): an unknown --check or flag exits 2; a malformed receipt JSON
+ * blocks; lift blocks a skill without upgraded data; anti-slop blocks with zero evidence;
+ * diversity needs >=3 distinct upgraded run ids and the three distinct pair keys A-B, A-C,
+ * B-C. This legacy lane is ADVISORY: it cannot by itself authorize a release.
  */
 import { readFileSync, existsSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { antiSlopChecks } from "./rubric.mjs";
 
-const root = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
-const RECEIPTS_DIR = join(root, "evals/receipts/v1");
+const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/[\\/]$/, "");
+const KNOWN_CHECKS = ["paired", "lift", "diversity", "anti-slop", "all"];
+function parseCliArgs(argv) {
+  const opts = { check: "all", receipts: join(root, "evals/receipts/v1"), write: true };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--check" || a === "--receipts") {
+      if (i + 1 >= argv.length) throw new Error(`${a} needs a value`);
+      if (a === "--check") opts.check = argv[++i]; else opts.receipts = resolve(argv[++i]);
+    } else if (a === "--no-write") opts.write = false;
+    else throw new Error(`unknown argument ${a}`);
+  }
+  if (!KNOWN_CHECKS.includes(opts.check)) throw new Error(`unknown --check "${opts.check}" (expected one of ${KNOWN_CHECKS.join(", ")})`);
+  return opts;
+}
+let OPTS;
+try { OPTS = parseCliArgs(process.argv.slice(2)); }
+catch (e) { console.error(`check-paired: ${e.message}`); process.exit(2); }
+const RECEIPTS_DIR = OPTS.receipts;
+const OWN_OUTPUTS = new Set(["check-paired.json", "summary.json"]);
+const loadErrors = [];
 
 // Load all 19 canonical skill names
 const manifest = JSON.parse(readFileSync(join(root, "skills.json"), "utf8"));
@@ -36,10 +62,11 @@ function loadReceipts() {
       const full = join(dir, entry.name);
       if (entry.isDirectory()) { scan(full); continue; }
       if (!entry.name.endsWith(".json")) continue;
-      try {
-        const r = JSON.parse(readFileSync(full, "utf8"));
-        if (r.skill && r.scenario_id && r.variant && r.verdict) receipts.push(r);
-      } catch {}
+      if (OWN_OUTPUTS.has(entry.name)) continue;
+      let r;
+      try { r = JSON.parse(readFileSync(full, "utf8")); }
+      catch (e) { loadErrors.push(`malformed receipt JSON ${full.slice(RECEIPTS_DIR.length + 1)}: ${e.message}`); continue; }
+      if (r && r.skill && r.scenario_id && r.variant && r.verdict) receipts.push(r);
     }
   }
   scan(RECEIPTS_DIR);
@@ -76,7 +103,7 @@ function checkLift(receipts) {
   const improved = [];
   for (const skill of ALL_SKILLS) {
     const upgradedRecords = receipts.filter((r) => r.skill === skill && r.variant === "upgraded");
-    if (upgradedRecords.length === 0) continue; // already caught by paired check
+    if (upgradedRecords.length === 0) { no_lift.push(skill); continue; } // standalone lift must not skip missing data
     const verdicts = upgradedRecords.map((r) => r.verdict);
     if (verdicts.includes("improved")) { improved.push(skill); continue; }
     if (verdicts.includes("regressed")) { regressed.push(skill); }
@@ -104,29 +131,25 @@ function checkDiversity(receipts) {
       missing.push({ skill, upgraded_count: upgraded.length, required: 3 });
       continue;
     }
-    // Check for diversity_pair records
-    const diversityPairs = upgraded.filter((r) => r.diversity_pair && r.diversity_pair.diversity_passed !== undefined);
-    const passedPairs = diversityPairs.filter((r) => r.diversity_pair.diversity_passed === true);
-    // Need A-B, A-C, B-C pairs to all pass
-    if (passedPairs.length >= 3) {
-      passed.push(skill);
-    } else {
-      // Check if diversity evidence is cited (structural/aesthetic/voice differences)
-      const hasCitedDiversity = diversityPairs.some(
-        (r) => r.diversity_pair.structural_difference && r.diversity_pair.aesthetic_difference && r.diversity_pair.voice_difference
-      );
-      if (hasCitedDiversity && diversityPairs.length >= 3) {
-        passed.push(skill);
-      } else {
-        missing.push({
-          skill,
-          upgraded_count: upgraded.length,
-          diversity_pair_count: diversityPairs.length,
-          passed_pairs: passedPairs.length,
-          note: "Diversity pairs missing or not all passed — reviewer must cite structural/aesthetic/voice differences",
-        });
-      }
+    // Distinct runs: a repeated receipt cannot count as three runs.
+    const runIds = new Set(upgraded.map((r) => r.run_id).filter(Boolean));
+    if (runIds.size < 3) {
+      missing.push({ skill, upgraded_count: upgraded.length, distinct_run_ids: runIds.size, note: "needs >=3 distinct upgraded run_id values" });
+      continue;
     }
+    // Exactly the three pair keys A-B, A-C, B-C, each passed and citing all three differences.
+    const PAIRS = ["A-B", "A-C", "B-C"];
+    const byPair = new Map();
+    for (const r of upgraded) {
+      const dp = r.diversity_pair;
+      if (!dp || dp.diversity_passed !== true) continue;
+      const key = typeof dp.pair === "string" ? dp.pair.toUpperCase().replace(/\s+/g, "") : null;
+      const cited = dp.structural_difference && dp.aesthetic_difference && dp.voice_difference;
+      if (key && PAIRS.includes(key) && cited) byPair.set(key, r.run_id);
+    }
+    const missingPairs = PAIRS.filter((k) => !byPair.has(k));
+    if (missingPairs.length === 0) passed.push(skill);
+    else missing.push({ skill, upgraded_count: upgraded.length, missing_pairs: missingPairs, note: "each of A-B, A-C, B-C must be a distinct passed diversity_pair citing structural/aesthetic/voice differences" });
   }
   return {
     check: "diversity",
@@ -148,8 +171,9 @@ function checkAntiSlop(receipts) {
   if (upgradedWithText.length === 0) {
     return {
       check: "anti-slop",
-      pass: true,
-      note: "No upgraded receipts with evidence text yet — anti-slop checks will run when receipts are present",
+      pass: false,
+      missing: ["no upgraded receipts with evidence text: anti-slop cannot pass on zero evidence"],
+      requirement: "At least one upgraded receipt with evidence text per run, and no blocking findings.",
     };
   }
   const result = antiSlopChecks(upgradedWithText);
@@ -164,17 +188,18 @@ function checkAntiSlop(receipts) {
 }
 
 // --- Main ---
-const checkArg = process.argv[3] ?? "all";
+const checkArg = OPTS.check;
 const receipts = loadReceipts();
 
 const checkResults = {};
+if (loadErrors.length) checkResults.receipts = { check: "receipts", pass: false, missing: loadErrors, requirement: "every receipt file must be valid JSON" };
 
 if (checkArg === "all" || checkArg === "paired") checkResults.paired = checkPaired(receipts);
 if (checkArg === "all" || checkArg === "lift") checkResults.lift = checkLift(receipts);
 if (checkArg === "all" || checkArg === "diversity") checkResults.diversity = checkDiversity(receipts);
 if (checkArg === "all" || checkArg === "anti-slop") checkResults.anti_slop = checkAntiSlop(receipts);
 
-const allPass = Object.values(checkResults).every((r) => r.pass);
+const allPass = Object.keys(checkResults).length > 0 && Object.values(checkResults).every((r) => r.pass === true);
 
 // Print summary
 for (const [name, result] of Object.entries(checkResults)) {
@@ -199,15 +224,17 @@ for (const [name, result] of Object.entries(checkResults)) {
 const summary = {
   schema_version: 1,
   check: checkArg,
+  authority: "advisory: legacy paired lane; never a release authorization on its own",
   receipt_count: receipts.length,
   skill_count: ALL_SKILLS.size,
   all_pass: allPass,
   results: checkResults,
 };
-const outDir = join(root, "evals/receipts/v1");
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "check-paired.json"), JSON.stringify(summary, null, 2));
-console.log(`\nWrote evals/receipts/v1/check-paired.json`);
+if (OPTS.write) {
+  mkdirSync(RECEIPTS_DIR, { recursive: true });
+  writeFileSync(join(RECEIPTS_DIR, "check-paired.json"), JSON.stringify(summary, null, 2));
+  console.log(`\nWrote ${join(RECEIPTS_DIR, "check-paired.json").slice(root.length + 1)}`);
+}
 
 if (!allPass) {
   console.error("\nBLOCKED: required evaluation evidence is missing or failing.");

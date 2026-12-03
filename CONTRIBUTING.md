@@ -9,7 +9,32 @@ npm ci
 npm test
 ```
 
-`npm test` runs preflight checks, the structural suite (contracts, lint, install, links, gate audit, calibration) and the oracle tests. For a faster loop use `npm run test:structural`.
+`npm test` runs preflight checks, the structural suite (contracts, lint, install, links, gate audit, calibration, QA catalog) and the oracle tests. For a faster loop use `npm run test:structural`.
+
+`npm test` is not the whole picture. It does not cover the Hermes plugin, the operator-path QA or the formal proofs. If your change touches them, also run:
+
+```bash
+# Hermes plugin (plugins/tastecheck-hermes), as CI runs it
+node tools/hermes/sync-plugin-vendor.mjs --check
+uv run --no-project --with pytest==9.2.0 --with fastapi --with pydantic --with hypothesis python -m pytest plugins/tastecheck-hermes/tests -q
+cd plugins/tastecheck-hermes/desktop
+node build.mjs --check
+node --import ./tests/register.mjs --test tests/harness.test.mjs tests/column-gate.test.mjs
+node --test tests/unified.test.mjs
+cd -
+
+# Operator paths (needs Chrome/Chromium)
+bash qa/run.sh
+npm run test:qa-catalog
+
+# Lean 4 models of the gate (needs the Lean toolchain)
+npm run verify:formal
+```
+
+Two rules keep the plugin in step with the source:
+
+- After editing `skills/tastecheck-pass/assets/*` or `bin/*`, run `node tools/hermes/sync-plugin-vendor.mjs` so the plugin's vendored CLI and `vendor/MANIFEST.json` match.
+- Edit `plugins/tastecheck-hermes/desktop/src/pane.js`, never `desktop/plugin.js`. Rebuild with `node build.mjs` in that folder and commit both.
 
 ## Skill structure
 

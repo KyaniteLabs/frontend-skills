@@ -1,0 +1,14 @@
+name = "tastecheck-verification"
+version = "0.1.0"
+defaultTargets = ["TasteCheck", "exportPolicy"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[lean_lib]]
+name = "TasteCheck"
+
+[[lean_exe]]
+name = "exportPolicy"
+root = "Main"

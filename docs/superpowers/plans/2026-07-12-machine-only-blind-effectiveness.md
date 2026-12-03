@@ -1,5 +1,11 @@
 # Machine-only Blind Effectiveness Implementation Plan
 
+> **Historical record — not live instructions for agents.** This plan was written for work
+> completed or superseded in 2026. Do not execute its tasks or follow its agent directives;
+> the "for agents" lines below were for the original implementers. Current state:
+> [`README.md`](../../../README.md), [`AGENTS.md`](../../../AGENTS.md) and
+> [`docs/VERIFICATION.md`](../../VERIFICATION.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build and execute a sealed, machine-only, two-family blind evaluation comparing TasteCheck 1.1 with the frozen 1.0 baseline across 24 preregistered comparison units.

@@ -6,7 +6,7 @@ the tasteroll live demo: every legal roll result `ref × vibe × mode × sig`
 rows. No HTML, CSS, or prebuilt pages live here — the demo page (I02+) is the
 consumer, not this directory.
 
-- Artifact: `skills/tasteroll/assets/tasteroll-inventory.json`
+- Artifact: `site/data/tasteroll-inventory.json`
 - Rows: exactly `{ id, ref, vibe, mode, sig }`
 - Envelope: `schema_version`, `kind: "tasteroll-live-demo-inventory"`,
   `description`, `minted_with`, `seed`, `legal_fingerprint`, `face_product`,

@@ -3,16 +3,25 @@
 TasteCheck is a set of skills for AI coding agents that stops AI-built UI from looking AI-built. A design interview and a deslop pass fix the generic look; a ship gate checks the result and returns SHIP or HOLD with evidence.
 
 <!-- release-facts:v1:start -->
-Release inventory: v1.7.1 · 20 skills · 20 canonical commands · 1 alias · 21 command files · 8 gallery systems.
+Release inventory: v2.0.0 · 20 skills · 20 canonical commands · 1 alias · 21 command files · 8 gallery systems.
 <!-- release-facts:v1:end -->
 
 ## Use it
 
-- Install: `git clone https://github.com/KyaniteLabs/tastecheck && ./tastecheck/install.sh` (Windows: WSL or Git Bash).
-
+- Install from git: `git clone https://github.com/KyaniteLabs/tastecheck && ./tastecheck/install.sh` (Windows: WSL or Git Bash).
+- Install from npm (Node 22+): `npm install -g @kyanitelabs/tastecheck && tastecheck install` (`--yes` also links Claude Code commands). The CLI lives at `bin/tastecheck.mjs` and ships in the npm package; the published version can lag the repository.
+- CLI subcommands: `install`, `uninstall`, `audit <url-or-path> [out-dir] [--json]` (exit 0 SHIP, 1 HOLD, 2 tool error), `profile <show|accept|reject|forget|export|import|reset>`, `calibrate` (checkout only), `--version`, `help`. One-off audit: `npx @kyanitelabs/tastecheck audit <url-or-path>`.
 - Skills are plain Markdown at `skills/<name>/SKILL.md`; read the relevant one. Canonical path after install: `~/.agents/skills/`.
 - Front-door commands (Claude Code): `/designsystem` (start: interview, writes DESIGN-SYSTEM.md), `/deslop` (fix generic UI tells), `/tastecheckpass` (check and ship/hold).
 - Canonical home: https://github.com/KyaniteLabs/tastecheck. License: MIT.
+
+## Hermes plugin
+
+- `plugins/tastecheck-hermes` is a native Hermes agent plugin. Install: `hermes plugins install KyaniteLabs/tastecheck/plugins/tastecheck-hermes`, then `hermes plugins enable tastecheck-hermes`. Docs: [plugin README](plugins/tastecheck-hermes/README.md).
+- Tools: `tastecheck_audit`, `tastecheck_profile` (read-only), `tastecheck_version`.
+- Completion gate: fail-closed `pre_tool_call` hook on `kanban_complete` / `kanban_request_review`. Each completion is classified required, exempt or indeterminate. A required one is held until a fresh SHIP covers each declared page or source; an indeterminate frontend claim is held (fail closed).
+- Signed ledger + latch: verdicts go to an HMAC-signed local ledger. A target whose verdict could not be written is latched; only a later SHIP or HOLD clears it, and ERROR never reopens a stale SHIP. This ledger is separate from `/tastecheckpass`; a skill-run SHIP does not release a Hermes completion.
+- Dashboard API: `POST /roll-audit`, `GET /health`, read-only `POST /files/root|list|stat|read`. Desktop: the Taste Roll pane; its column verdicts never satisfy the completion gate.
 
 ## The 20 skills
 
@@ -41,6 +50,12 @@ Release inventory: v1.7.1 · 20 skills · 20 canonical commands · 1 alias · 21
 
 `tastecheck-pass` runs a fast lane (one agent loads the real rendered artifact and runs named probes, reporting verdict first with one evidence line per probe) and a deep lane (a hashed one-row-per-check ledger evaluated by a deterministic runner, with independent review on subjective rows). Rules: a checkmark is not evidence; a check counts only if it ran and cites what it saw; a required check that fails, could not run, or lacks evidence is HOLD; URL evidence stays HOLD until bound to a hashable artifact; `n/a` needs proof the subject is absent, never means "not tested"; reviewer disagreement stays HOLD until resolved. Each report carries a decision card: verdict, evidence lines, and what would flip it. The fast lane also gives a whole-product verdict before element checks; if the two disagree, that is a finding and blocks SHIP.
 
+Browser harness: `skills/tastecheck-pass/assets/cdp-qa.mjs` (run by `tastecheck audit`) drives local Chrome over CDP and runs named probes listed in its `PROBES` array. Each probe declares which statuses allow SHIP; anything else, or a required probe that did not run, is HOLD. v2.0.0 adds deterministic craft checks: text collision, mobile modal escape, detached popover overlap, proportional axis ticks, and a production dev/container leak gate. Each run writes `evidence.json`, screenshots and a `report.html` visual contact sheet.
+
+Rubric: `/deslop` and the gate use the 2026 Slop & Craftsmanship Rubric v2 (the two-era table in [deslop-ui](skills/deslop-ui/SKILL.md); detectors in `skills/deslop-ui/references/anti-patterns.md`). It counts two kinds of slop: 2024-era generic AI tells, and 2026-era over-simplification (stripped-down, under-built "minimal" pages that flatten dense tools into sparse cards and skip real craft), plus optical slop, detached overlays, trapped mobile modals and dev leaks. A mandatory craftsmanship and density check runs before any detail is deleted.
+
+Formal verification: `verification/lean/` is a Lean 4 workspace. `TasteCheck/Latch.lean` models the Hermes ledger latch and completion gate (only SHIP/HOLD clear the latch; ERROR never reopens a stale SHIP); `Gate.lean` proves fail-closed release-gate soundness; `Color.lean` exact WCAG contrast; `Geometry.lean` layout invariants; `EvalIntegrity.lean` blinding and paired-lift rules. Run `npm run verify:formal` (needs the Lean toolchain; includes a JS conformance test against exported policy vectors).
+
 ## What is and is not measured
 
 <!-- release-status:v1:start -->
@@ -55,4 +70,6 @@ Eight browser-rendered design systems for one product story: Copper, Swiss, Maxi
 
 ## For agents working on this repo
 
-See `AGENTS.md`. Do not hand-edit generated marker blocks; run `node tools/release/project-facts.mjs`.
+See `AGENTS.md`. `npm test` is the main Node suite; it does not run the Hermes plugin tests or the operator-path QA. Plugin checks (as CI runs them): `node tools/hermes/sync-plugin-vendor.mjs --check`; `uv run --no-project --with pytest==9.2.0 --with fastapi --with pydantic --with hypothesis python -m pytest plugins/tastecheck-hermes/tests -q`; in `plugins/tastecheck-hermes/desktop`: `node build.mjs --check`, `node --import ./tests/register.mjs --test tests/harness.test.mjs tests/column-gate.test.mjs`, `node --test tests/unified.test.mjs`. QA: `bash qa/run.sh` (24 operator paths) and `npm run test:qa-catalog`. Formal: `npm run verify:formal`.
+
+Rules: after editing `skills/tastecheck-pass/assets/*` or `bin/*`, run `node tools/hermes/sync-plugin-vendor.mjs`. Edit `desktop/src/pane.js`, never `desktop/plugin.js`; rebuild with `node build.mjs`. Do not hand-edit generated marker blocks; change the source and run `node tools/release/project-facts.mjs --write` (without `--write` it only checks).

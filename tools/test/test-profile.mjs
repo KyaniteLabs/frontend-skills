@@ -76,6 +76,28 @@ bad("unknown tell", (p) => { p.entries[0].tell = "nope"; });
 bad("bad decision", (p) => { p.entries[0].decision = "maybe"; });
 writeFileSync(join(home, "junk.json"), "not json");
 check(cli("import", join(home, "junk.json")).code === 2, "import refuses non-JSON");
+bad("duplicate decision for the same tell and scope", (p) => { p.entries.push({ ...p.entries[0] }); });
+bad("non-ISO decided_at", (p) => { p.entries[0].decided_at = "March 3, 2026"; });
+{
+  // P1-3: a corrupt stored profile is a distinct profile_invalid error (exit 3), never "no preferences"
+  const before = readFileSync(pfile, "utf8");
+  writeFileSync(pfile, "{ not json");
+  const x = cli("show");
+  check(x.code === 3 && /profile_invalid/.test(x.e), `corrupt profile: show exits 3 with profile_invalid (${x.code}: ${x.e.trim().slice(0, 80)})`);
+  const y = cli("accept", "pill-cta");
+  check(y.code === 3 && readFileSync(pfile, "utf8") === "{ not json", "corrupt profile: accept refuses and does not overwrite the file");
+  writeFileSync(pfile, before);
+  // unified tell ids: the calibration alias is accepted and stored canonically
+  check(cli("accept", "pill-text-cta", "--reason", "alias").code === 0 && /pill-cta: accept/.test(cli("show").o) && !/pill-text-cta/.test(readFileSync(pfile, "utf8")), "calibration alias pill-text-cta is stored as canonical pill-cta");
+  cli("forget", "pill-cta");
+  // export never clobbers an existing file without --force
+  check(cli("export", exp).code === 2 && cli("export", exp, "--force").code === 0, "export refuses to overwrite without --force");
+  // stray arguments/options are refused
+  check(cli("show", "extra").code === 2 && cli("show", "--reason", "x").code === 2, "profile rejects stray arguments and options");
+  // no temp files are left behind after saves
+  const { readdirSync } = await import("node:fs");
+  check(!readdirSync(join(home, ".tastecheck")).some((f) => f.endsWith(".tmp") || f.endsWith(".lock")), "atomic saves leave no temp or lock files");
+}
 
 /* ---- cdp-qa integration */
 if (typeof WebSocket === "undefined") { console.log("skipped: no browser (Node 22+ global WebSocket required)"); finish(); }
@@ -97,7 +119,9 @@ cli("accept", "uniform-card-grid", "--reason", "real product catalog");
 const acc = qa("accept", []);
 check(acc.ev && acc.ev.probes.templateSlop.status === "pass", "accept: tell no longer counted (templateSlop pass)");
 check(acc.ev && /accepted by your taste profile: real product catalog/.test(acc.ev.probes.templateSlop.evidence), "accept: evidence still shows the tell and the reason");
-check(acc.ev && acc.ev.profile && acc.ev.profile.ignored_objective === true && acc.ev.profile.path === pfile
+// evidence is shareable: the profile path is recorded with the home directory as "~"
+const tilde = (p) => (p.startsWith(home) ? "~" + p.slice(home.length) : p);
+check(acc.ev && acc.ev.profile && acc.ev.profile.ignored_objective === true && acc.ev.profile.path === tilde(pfile)
   && acc.ev.profile.applied.some((a) => a.tell === "uniform-card-grid" && a.decision === "accept"), "accept: profile block recorded in evidence.json");
 
 const off = qa("off", ["--no-profile"]);
@@ -116,7 +140,7 @@ check(rej.ev && rej.ev.probes.templateSlop.status === "fail" && rej.ev.verdict =
 const own = join(home, "own.json");
 writeFileSync(own, JSON.stringify({ schema_version: 1, kind: "tastecheck-taste-profile", entries: [{ tell: "uniform-card-grid", decision: "accept", reason: "own file", decided_at: new Date().toISOString() }] }));
 const explicit = qa("explicit", ["--profile", own]);
-check(explicit.ev && explicit.ev.probes.templateSlop.status === "pass" && explicit.ev.profile.path === own, "--profile <file> reads that file");
+check(explicit.ev && explicit.ev.probes.templateSlop.status === "pass" && explicit.ev.profile.path === tilde(own), "--profile <file> reads that file");
 
 for (const k of OBJECTIVE) {
   const same = [acc, rej, off].every((o) => o.ev && JSON.stringify(o.ev.probes[k]) === JSON.stringify(none.ev.probes[k]));

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clipped scroll and closed details</title>
+<style>
+  body { margin: 0; background: #fbfaf7; color: #1d1b16; font: 18px/1.5 Georgia, serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { font-size: 2rem; margin: 0 0 1rem; }
+  pre { max-height: 4.5rem; overflow-y: auto; padding: 0.5rem 0.75rem; background: #f2efe8; border: 1px solid #6b6659; font: 14px/1.5 ui-monospace, monospace; margin: 0 0 1rem; }
+  details { border: 1px solid #6b6659; padding: 0.5rem 0.75rem; margin-bottom: 1rem; }
+  summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+  summary:focus-visible { outline: 3px solid #0b5a4a; outline-offset: 2px; }
+  @media (forced-colors: active) { pre, details { border-color: CanvasText; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Clipped scroll and closed details</h1>
+<pre>Line 1 visible inside scroll container
+Line 2 visible inside scroll container
+Line 3 clipped below scroll container
+Line 4 clipped below scroll container
+Line 5 clipped below scroll container
+Line 6 clipped below scroll container</pre>
+<p>Sibling paragraph directly beneath the scrollable preformatted block must not collide with clipped lines.</p>
+<details>
+  <summary>Collapsed trace drawer</summary>
+  <p>Hidden inside closed details — line A that would overlap the sibling below if unskipped.</p>
+  <p>Hidden inside closed details — line B that would overlap the sibling below if unskipped.</p>
+</details>
+<p>Paragraph immediately below closed details must not collide with hidden drawer lines.</p>
+</main>
+</body>
+</html>

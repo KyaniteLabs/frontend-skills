@@ -1,91 +1,144 @@
 /* ============================================================================
-   theming example — one semantic-token source → supported light/dark mappings.
-   OS default · optional persistent user choice · forced-colors resilience.
+   theming starter — one semantic-token source -> supported light/dark/contrast.
+   OS default · persistent user choice · forced-colors resilience · split borders.
    Palette from color-system; pairs with web-typography, a11y-pass, cognitive-a11y.
    ========================================================================== */
 
-:root{
+:root {
   color-scheme: light;
-  /* EXAMPLE LIGHT MAP. Choose endpoints from the product context and measurements. */
-  --color-bg:        #faf7f0;
-  --color-surface-1: #ffffff;
-  --color-surface-2: #fbf9f4;
-  --color-text:      #1a1714;
-  --color-text-muted:#5b5650;
-  --color-border:    #e4ded3;
-  --color-primary:       oklch(0.54 0.16 250);
-  --color-primary-hover: oklch(0.48 0.14 250);
-  --color-primary-ink:   #ffffff;
-  --color-success:   oklch(0.55 0.14 145);
-  --color-error:     oklch(0.55 0.18 25);
-  --color-warning:   oklch(0.70 0.15 85);
-  --color-info:      oklch(0.55 0.12 230);
-  --color-accent:    oklch(0.54 0.16 250);   /* deeper for light-bg contrast */
-  --color-accent-ink:#ffffff;
-  --color-focus:     var(--color-accent);
-  --shadow-float: 0 10px 30px rgb(0 0 0 / .12);
+  /* Monotonic light elevation + recessed well + split hairline vs control border */
+  --color-bg:               #f6f3ec;
+  --color-surface-recessed: #ede8dd;
+  --color-surface-1:        #fbf9f4;
+  --color-surface-2:        #ffffff;
+  --color-text:             #1a1714;
+  --color-text-muted:       #57524b;
+  --color-border-subtle:    #ded8cc;        /* decorative hairlines & dividers */
+  --color-border-control:   #767067;        /* >= 3:1 WCAG 1.4.11 inputs & buttons */
+  --color-border:           var(--color-border-subtle);
+  --color-rim-highlight:    rgb(255 255 255 / .78);
+  --color-primary:          oklch(0.47 0.16 250);
+  --color-primary-hover:    oklch(0.41 0.15 250);
+  --color-primary-ink:      #ffffff;
+  --color-success:          oklch(0.46 0.14 145);
+  --color-error:            oklch(0.48 0.19 25);
+  --color-warning:          oklch(0.52 0.14 75);    /* >= 4.5:1 on light ground */
+  --color-info:             oklch(0.47 0.13 230);
+  --color-accent:           oklch(0.47 0.16 250);
+  --color-accent-ink:       #ffffff;
+  --color-focus:            var(--color-accent);
+  --shadow-card:            0 1px 2px rgb(0 0 0 / .06);
+  --shadow-recessed:        inset 0 2px 4px rgb(0 0 0 / .14), 0 1px 0 var(--color-rim-highlight);
+  --shadow-float:           0 10px 30px rgb(0 0 0 / .12);
 }
 
 /* DARK via OS preference (tuned, not inverted) */
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --color-bg:        #121212;                                   /* example near-black */
-    --color-surface-1: color-mix(in oklab, #fff 6%,  var(--color-bg));  /* elevation = lighter */
-    --color-surface-2: color-mix(in oklab, #fff 9%,  var(--color-bg));
-    --color-text:      #ececec;                                   /* example softened text */
-    --color-text-muted:#a0a0a6;
-    --color-border:    color-mix(in oklab, #fff 14%, var(--color-bg));
-    --color-primary:       oklch(0.68 0.12 250);
-    --color-primary-hover: oklch(0.74 0.10 250);
-    --color-primary-ink:   #0a0a0a;
-    --color-success:   oklch(0.70 0.12 145);
-    --color-error:     oklch(0.70 0.16 25);
-    --color-warning:   oklch(0.80 0.12 85);
-    --color-info:      oklch(0.70 0.10 230);
-    --color-accent:    oklch(0.72 0.12 250);                      /* +L, −C for dark */
-    --shadow-float: 0 8px 30px rgb(0 0 0 / .5);
+    --color-bg:               #121214;
+    --color-surface-recessed: #0a0a0c;
+    --color-surface-1:        color-mix(in oklab, #fff 6%,  var(--color-bg));
+    --color-surface-2:        color-mix(in oklab, #fff 10%, var(--color-bg));
+    --color-text:             #ececec;
+    --color-text-muted:       #a6a6ae;
+    --color-border-subtle:    color-mix(in oklab, #fff 14%, var(--color-bg));
+    --color-border-control:   #8a8a94;        /* >= 3:1 WCAG 1.4.11 on dark */
+    --color-border:           var(--color-border-subtle);
+    --color-rim-highlight:    rgb(255 255 255 / .11);
+    --color-primary:          oklch(0.72 0.12 250);
+    --color-primary-hover:    oklch(0.78 0.10 250);
+    --color-primary-ink:      #0a0a0a;
+    --color-success:          oklch(0.76 0.12 145);
+    --color-error:            oklch(0.72 0.16 25);
+    --color-warning:          oklch(0.82 0.12 85);
+    --color-info:             oklch(0.74 0.10 230);
+    --color-accent:           oklch(0.72 0.12 250);
+    --color-accent-ink:       #0a0a0a;        /* >= 8.5:1 on light-L dark accent */
+    --color-focus:            var(--color-accent);
+    --shadow-recessed:        inset 0 2px 6px rgb(0 0 0 / .6), 0 1px 0 var(--color-rim-highlight);
+    --shadow-float:           0 8px 30px rgb(0 0 0 / .5);
   }
 }
-/* DARK via explicit toggle (wins over OS) */
-:root[data-theme="dark"]{
+
+/* DARK via explicit toggle — full token parity with OS dark */
+:root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg:#121212; --color-surface-1:color-mix(in oklab,#fff 6%,var(--color-bg));
-  --color-surface-2:color-mix(in oklab,#fff 9%,var(--color-bg));
-  --color-text:#ececec; --color-text-muted:#a0a0a6; --color-border:color-mix(in oklab,#fff 14%,var(--color-bg));
-  --color-accent:oklch(0.72 0.12 250); --shadow-float:0 8px 30px rgb(0 0 0 / .5);
+  --color-bg:               #121214;
+  --color-surface-recessed: #0a0a0c;
+  --color-surface-1:        color-mix(in oklab, #fff 6%,  var(--color-bg));
+  --color-surface-2:        color-mix(in oklab, #fff 10%, var(--color-bg));
+  --color-text:             #ececec;
+  --color-text-muted:       #a6a6ae;
+  --color-border-subtle:    color-mix(in oklab, #fff 14%, var(--color-bg));
+  --color-border-control:   #8a8a94;
+  --color-border:           var(--color-border-subtle);
+  --color-rim-highlight:    rgb(255 255 255 / .11);
+  --color-primary:          oklch(0.72 0.12 250);
+  --color-primary-hover:    oklch(0.78 0.10 250);
+  --color-primary-ink:      #0a0a0a;
+  --color-success:          oklch(0.76 0.12 145);
+  --color-error:            oklch(0.72 0.16 25);
+  --color-warning:          oklch(0.82 0.12 85);
+  --color-info:             oklch(0.74 0.10 230);
+  --color-accent:           oklch(0.72 0.12 250);
+  --color-accent-ink:       #0a0a0a;
+  --color-focus:            var(--color-accent);
+  --shadow-recessed:        inset 0 2px 6px rgb(0 0 0 / .6), 0 1px 0 var(--color-rim-highlight);
+  --shadow-float:           0 8px 30px rgb(0 0 0 / .5);
 }
 
 /* OPTIONAL AUTHORED HIGHER-CONTRAST MAP of the same tokens */
-@media (prefers-contrast: more){
-  :root{ --color-bg:#fff; --color-surface-1:#fff; --color-surface-2:#fff; --color-text:#000; --color-text-muted:#1a1a1a; --color-border:#000; }
-  :root[data-theme="dark"]{
-    --color-bg:#000; --color-surface-1:#000; --color-surface-2:#0a0a0a; --color-text:#fff; --color-text-muted:#e6e6e6; --color-border:#fff; }
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]){
-      --color-bg:#000; --color-surface-1:#000; --color-surface-2:#0a0a0a; --color-text:#fff; --color-text-muted:#e6e6e6; --color-border:#fff; }
+@media (prefers-contrast: more) {
+  :root {
+    --color-bg: #fff; --color-surface-1: #fff; --color-surface-2: #fff; --color-surface-recessed: #f2f2f2;
+    --color-text: #000; --color-text-muted: #1a1a1a;
+    --color-border-subtle: #000; --color-border-control: #000; --color-border: #000;
+  }
+  :root[data-theme="dark"] {
+    --color-bg: #000; --color-surface-1: #000; --color-surface-2: #0a0a0a; --color-surface-recessed: #000;
+    --color-text: #fff; --color-text-muted: #e6e6e6;
+    --color-border-subtle: #fff; --color-border-control: #fff; --color-border: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --color-bg: #000; --color-surface-1: #000; --color-surface-2: #0a0a0a; --color-surface-recessed: #000;
+      --color-text: #fff; --color-text-muted: #e6e6e6;
+      --color-border-subtle: #fff; --color-border-control: #fff; --color-border: #fff;
+    }
   }
 }
 
 /* FORCED-COLORS (Windows High Contrast) — don't fight the OS; survive bg removal */
-@media (forced-colors: active){
-  .btn, .card, .input{ border:1px solid ButtonText; }
-  :focus-visible{ outline:2px solid Highlight; outline-offset:2px; }
+@media (forced-colors: active) {
+  .btn, .card, .input { border: 1px solid ButtonText; }
+  :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
 }
 
-body{ background:var(--color-bg); color:var(--color-text); }
-.card{ background:var(--color-surface-1); border:1px solid var(--color-border); }
-.muted{ color:var(--color-text-muted); }
-a{ color:var(--color-accent); }
-:focus-visible{ outline:2px solid var(--color-focus); outline-offset:3px; }
+body { background: var(--color-bg); color: var(--color-text); }
+.card { background: var(--color-surface-1); border: 1px solid var(--color-border-subtle); }
+.well { background: var(--color-surface-recessed); border: 1px solid var(--color-border-control); box-shadow: var(--shadow-recessed); }
+.input { background: var(--color-surface-2); color: var(--color-text); border: 1px solid var(--color-border-control); }
+.muted { color: var(--color-text-muted); }
+a { color: var(--color-accent); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 
-/* dim media on dark so images don't blind */
-@media (prefers-color-scheme: dark){
+/* Dim bright media in BOTH OS dark and explicit manual dark mode */
+@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) img:not([data-no-dim]),
-  :root:not([data-theme="light"]) video{ filter:brightness(.88) contrast(1.04); }
+  :root:not([data-theme="light"]) video { filter: brightness(.88) contrast(1.04); }
 }
+:root[data-theme="dark"] img:not([data-no-dim]),
+:root[data-theme="dark"] video { filter: brightness(.88) contrast(1.04); }
 
-/* Optional toggle (in a <script>; guard storage access at this external boundary):
-   const r=document.documentElement; let s; try{s=localStorage.getItem('theme')}catch{} if(s) r.dataset.theme=s;
-   function toggleTheme(){ const n=(r.dataset.theme==='dark')?'light':'dark'; r.dataset.theme=n; localStorage.setItem('theme',n); }
+/* Optional toggle (in a <script>; guard both read and write with try/catch):
+   const r = document.documentElement;
+   let s; try { s = localStorage.getItem('theme'); } catch {}
+   if (s === 'light' || s === 'dark') r.dataset.theme = s;
+   function toggleTheme() {
+     const isDark = r.dataset.theme === 'dark' || (!r.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+     const n = isDark ? 'light' : 'dark';
+     r.dataset.theme = n;
+     try { localStorage.setItem('theme', n); } catch {}
+   }
 */

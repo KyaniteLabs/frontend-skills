@@ -1,91 +1,151 @@
-<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>foundations</title><style>
-/* ============================================================================
-   theming — starter. Semantic tokens, surface ramp (elevation by lightness),
-   color-scheme, prefers-color-scheme default + persistent manual override.
-   Pair with color-system (palette) and web-typography (text).
-   ========================================================================== */
-
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Foundations demo — color, theming, typography | TasteCheck</title>
+<script>
+try {
+  const saved = localStorage.getItem('tc-demo-01-theme');
+  if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+} catch (_) {}
+</script>
+<style>
 :root {
   color-scheme: light;
-  --bg:        #ffffff;
-  --surface-1: #f7f7f8;
-  --surface-2: #efeff1;
-  --surface-3: #e8e8eb;
-  --text:      #1a1a1a;
-  --text-muted:#5b5b5e;
-  --border:    #e3e3e6;
-  --accent:    oklch(0.55 0.16 250);
-  --success:   oklch(0.52 0.15 150);
-  --error:     oklch(0.55 0.20 25);
-  --warning:   oklch(0.65 0.15 85);
+  --color-bg: #f6f3ec;
+  --color-surface-1: #fbf9f4;
+  --color-surface-2: #ffffff;
+  --color-surface-3: #ffffff;
+  --color-surface-recessed: #ede8dd;
+  --color-text: #1c1917;
+  --color-text-muted: #57534e;
+  --color-border-subtle: #dcd6ca;
+  --color-border-control: #78716c;
+  --color-border: var(--color-border-subtle);
+  --color-primary: oklch(0.47 0.16 250);
+  --color-primary-hover: oklch(0.40 0.16 250);
+  --color-primary-ink: #ffffff;
+  --color-accent: var(--color-primary);
+  --color-accent-ink: #ffffff;
+  --color-focus: oklch(0.42 0.16 250);
+  --color-success: oklch(0.46 0.14 150);
+  --color-error: oklch(0.48 0.19 25);
+  --color-warning: oklch(0.52 0.14 75);
+  --color-info: oklch(0.47 0.14 235);
   --shadow-float: 0 8px 24px rgb(0 0 0 / .12);
+  --space-2: .5rem;
+  --space-4: 1rem;
+  --space-6: 2rem;
+  --radius-control: 8px;
+  --radius-card: 12px;
 }
 
-/* Dark via OS preference */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg:        #121212;                 /* never #000 */
-    --surface-1: color-mix(in oklab, white 6%,  var(--bg));
-    --surface-2: color-mix(in oklab, white 9%,  var(--bg));
-    --surface-3: color-mix(in oklab, white 12%, var(--bg));
-    --text:      #ececec;                 /* never #fff */
-    --text-muted:#a0a0a6;
-    --border:    color-mix(in oklab, white 14%, var(--bg));
-    --accent:    oklch(0.72 0.12 250);    /* +L, -C vs light */
-    --success:   oklch(0.78 0.15 150);
-    --error:     oklch(0.72 0.17 25);
-    --warning:   oklch(0.82 0.14 85);
+    --color-bg: #121214;
+    --color-surface-1: color-mix(in oklab, white 6%, var(--color-bg));
+    --color-surface-2: color-mix(in oklab, white 10%, var(--color-bg));
+    --color-surface-3: color-mix(in oklab, white 14%, var(--color-bg));
+    --color-surface-recessed: #0b0b0d;
+    --color-text: #ecece9;
+    --color-text-muted: #a6a6ae;
+    --color-border-subtle: color-mix(in oklab, white 14%, var(--color-bg));
+    --color-border-control: #8e8e98;
+    --color-border: var(--color-border-subtle);
+    --color-primary: oklch(0.72 0.12 250);
+    --color-primary-hover: oklch(0.78 0.12 250);
+    --color-primary-ink: #0a0a0a;
+    --color-accent: var(--color-primary);
+    --color-accent-ink: #0a0a0a;
+    --color-focus: oklch(0.80 0.12 250);
+    --color-success: oklch(0.78 0.14 150);
+    --color-error: oklch(0.72 0.16 25);
+    --color-warning: oklch(0.82 0.14 85);
+    --color-info: oklch(0.76 0.12 235);
     --shadow-float: 0 8px 30px rgb(0 0 0 / .5);
   }
 }
 
-/* Dark via explicit user toggle (wins over OS) */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg:        #121212;
-  --surface-1: color-mix(in oklab, white 6%,  var(--bg));
-  --surface-2: color-mix(in oklab, white 9%,  var(--bg));
-  --surface-3: color-mix(in oklab, white 12%, var(--bg));
-  --text:      #ececec;
-  --text-muted:#a0a0a6;
-  --border:    color-mix(in oklab, white 14%, var(--bg));
-  --accent:    oklch(0.72 0.12 250);
-  --success:   oklch(0.78 0.15 150);
-  --error:     oklch(0.72 0.17 25);
-  --warning:   oklch(0.82 0.14 85);
+  --color-bg: #121214;
+  --color-surface-1: color-mix(in oklab, white 6%, var(--color-bg));
+  --color-surface-2: color-mix(in oklab, white 10%, var(--color-bg));
+  --color-surface-3: color-mix(in oklab, white 14%, var(--color-bg));
+  --color-surface-recessed: #0b0b0d;
+  --color-text: #ecece9;
+  --color-text-muted: #a6a6ae;
+  --color-border-subtle: color-mix(in oklab, white 14%, var(--color-bg));
+  --color-border-control: #8e8e98;
+  --color-border: var(--color-border-subtle);
+  --color-primary: oklch(0.72 0.12 250);
+  --color-primary-hover: oklch(0.78 0.12 250);
+  --color-primary-ink: #0a0a0a;
+  --color-accent: var(--color-primary);
+  --color-accent-ink: #0a0a0a;
+  --color-focus: oklch(0.80 0.12 250);
+  --color-success: oklch(0.78 0.14 150);
+  --color-error: oklch(0.72 0.16 25);
+  --color-warning: oklch(0.82 0.14 85);
+  --color-info: oklch(0.76 0.12 235);
   --shadow-float: 0 8px 30px rgb(0 0 0 / .5);
 }
 
-body { background: var(--bg); color: var(--text); }
-.card        { background: var(--surface-1); border: 1px solid var(--border); }
-.card.raised { background: var(--surface-2); }
-.menu, .modal{ background: var(--surface-3); box-shadow: var(--shadow-float); }
-.muted       { color: var(--text-muted); }
-a            { color: var(--accent); }
-
-/* Dim media on dark so images don't blind */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) img:not([data-no-dim]),
-  :root:not([data-theme="light"]) video { filter: brightness(.85) contrast(1.05); }
+* { box-sizing: border-box; }
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.55;
+  margin: 0;
+  padding: var(--space-6);
 }
-
-/* Toggle JS (put in a <script>):
-   const root = document.documentElement;
-   const saved = localStorage.getItem('theme');
-   if (saved) root.dataset.theme = saved;
-   function toggleTheme(){
-     const next = (root.dataset.theme === 'dark') ? 'light' : 'dark';
-     root.dataset.theme = next; localStorage.setItem('theme', next);
-   }
-*/
-/* typography subset */
-body{font-family:system-ui,sans-serif;line-height:1.55;margin:0;padding:2rem}h1{font-size:clamp(2rem,1.5rem + 2.5vw,3.5rem);line-height:1.1;text-wrap:balance}p{max-width:66ch;text-wrap:pretty}
-</style></head><body><main>
-<h1>Foundations demo — color, dark mode, type</h1>
-<p class=lead>This paragraph tests measure (max 66ch), fluid heading, and themed token surfaces. Toggle below flips data-theme.</p>
-<div class=card style="padding:1rem;margin:1rem 0">card on --surface-1</div>
-<div class="card raised" style="padding:1rem;margin:1rem 0">raised on --surface-2</div>
-<p class=muted>Muted secondary text (contrast-checked).</p>
-<button class=btn onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'" style="padding:.6em 1.1em;border-radius:8px;border:0;background:var(--accent);color:#fff">Toggle theme</button>
-</main></body></html>
+main { max-width: 48rem; margin-inline: auto; display: grid; gap: var(--space-4); }
+h1 { margin: 0; font-size: clamp(1.85rem, 1.4rem + 2vw, 3rem); line-height: 1.1; text-wrap: balance; }
+p { margin: 0; max-width: 66ch; text-wrap: pretty; }
+.card { background: var(--color-surface-1); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); padding: var(--space-4); }
+.card.raised { background: var(--color-surface-2); }
+.card.recessed { background: var(--color-surface-recessed); border-color: var(--color-border-control); }
+.muted { color: var(--color-text-muted); }
+.btn {
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: .6em 1.15em;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  background: var(--color-primary);
+  color: var(--color-primary-ink);
+  font: 600 1rem/1.2 inherit;
+  cursor: pointer;
+}
+.btn:hover { background: var(--color-primary-hover); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+@media (forced-colors: active) {
+  .card, .btn { border: 1px solid CanvasText; }
+}
+</style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">← All demos</a></p>
+  <h1>Foundations demo — color, theming, typography</h1>
+  <p>Uses canonical semantic tokens (<code>--color-bg</code>, <code>--color-surface-1/2</code>, <code>--color-surface-recessed</code>, <code>--color-primary-ink</code>) with verified AA contrast in both light and dark modes.</p>
+  <div class="card">Surface 1 (<code>--color-surface-1</code>)</div>
+  <div class="card raised">Raised surface 2 (<code>--color-surface-2</code>)</div>
+  <div class="card recessed">Recessed well (<code>--color-surface-recessed</code> with <code>--color-border-control</code> ≥ 3:1)</div>
+  <p class="muted">Muted secondary text (≥ 4.5:1 in both themes).</p>
+  <button id="toggleBtn" class="btn" type="button">Toggle light / dark theme</button>
+</main>
+<script>
+const root = document.documentElement;
+document.getElementById('toggleBtn').addEventListener('click', () => {
+  const isDark = root.dataset.theme === 'dark' || (!root.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+  const next = isDark ? 'light' : 'dark';
+  root.dataset.theme = next;
+  try { localStorage.setItem('tc-demo-01-theme', next); } catch (_) {}
+});
+</script>
+</body>
+</html>

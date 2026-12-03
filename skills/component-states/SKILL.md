@@ -75,8 +75,15 @@ a gap, never a fallback hex; add the request guard before styling async work.
   correctly labelled focusable input (`form-ux` owns validation).
 - **Navigation/list/menu:** current/selected uses `aria-current`/`aria-selected`; pointer
   and keyboard focus are equally legible.
-- **Overlays:** model open/closed and entry/exit; prefer native Popover/`<dialog>`; toasts
-  use `role="status"`; hover-only content remains focus-reachable.
+- **Overlays, Popovers & Mobile Modals:** model open/closed and entry/exit; prefer native
+  Popover API / `<dialog>.showModal()`; toasts use `role="status"`; hover-only content
+  remains focus-reachable.
+  - **Anchored vs. detached popovers/coachmarks:** anchor popovers to their trigger with a
+    visual caret/stem, viewport collision flipping, scroll sync, and Escape + outside-click
+    light-dismiss (never leave floating boxes stranded in mid-air).
+  - **Mobile modal escape reachability:** provide a `≥44px` thumb-zone Dismiss/Close action
+    in a bottom footer or bottom sheet inside `100dvh` with `env(safe-area-inset-bottom)`
+    padding (never rely solely on a tiny top-right `×` under device notches).
 
 ## Reference files
 

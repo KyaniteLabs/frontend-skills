@@ -18,11 +18,18 @@ domain-specific terminology unless the user explicitly approves a change.
 
 ## Readiness and questions
 
-Score brand coherence, visual consistency, content clarity, accessibility baseline,
-performance signals, and navigation clarity from 0 to 10. At 6 or above, proceed with
-targeted improvements. Medium readiness may use at most three questions. Low readiness
-requires a scope decision. Each question names its unresolved dimension and explains
-why the answer changes implementation. If evidence is sufficient, state what was
+Score six dimensions from 0 to 10: brand coherence, visual consistency, content clarity,
+accessibility baseline, performance signals, and navigation clarity. Map the scores to an
+explicit readiness band:
+
+- **High readiness** (mean ≥ 7.0 and every dimension ≥ 5): proceed with targeted
+  improvements without blocking questions; state what was inferred and cite evidence.
+- **Medium readiness** (mean 4.5–6.9, or any dimension 3–4): ask at most three questions,
+  each naming its unresolved dimension and explaining why the answer changes implementation.
+- **Low readiness** (mean < 4.5, or any dimension ≤ 2): pause for an explicit scope decision
+  (incremental stabilization vs approved material redesign) before editing.
+
+If evidence is sufficient for a safe inference even in a mixed surface, state what was
 inferred and use the no-question path.
 
 ## Approval and verification

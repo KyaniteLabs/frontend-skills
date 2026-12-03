@@ -29,10 +29,12 @@ Usage:
                               that exist). --yes also links Claude Code slash commands;
                               --no-commands skips them. Works on macOS, Linux and Windows.
   tastecheck uninstall        Remove every link the installer created.
-  tastecheck audit <url-or-path> [out-dir] [--json]
+  tastecheck audit <url-or-path> [out-dir] [--json] [--no-link-fetch]
+                  [--profile <file> | --no-profile]
                               Run the browser ship gate against a URL or local file/dir.
+                              Writes evidence.json, report.html and screenshots.
                               Exit codes: 0 SHIP, 1 HOLD, 2 tool error. Needs Node 22+
-                              and a Chromium/Chrome install.
+                              and a Chromium/Chrome install. \`audit --help\` for details.
   tastecheck profile <show|accept|reject|forget|export|import|reset>
                               Your local taste profile: tells you keep on purpose or want
                               treated strictly. Only affects template-tell judgments in audit.
@@ -47,11 +49,22 @@ const INSTALL_FLAGS = new Set(["--force", "--yes", "--no-commands", "--uninstall
 
 function run(command, argv) {
   const child = spawn(command, argv, { stdio: "inherit" });
+  const forward = (sig) => {
+    try { child.kill(sig); } catch {}
+  };
+  process.on("SIGINT", forward);
+  process.on("SIGTERM", forward);
+  const cleanup = () => {
+    process.off("SIGINT", forward);
+    process.off("SIGTERM", forward);
+  };
   child.on("error", (err) => {
+    cleanup();
     console.error(`tastecheck: failed to start ${command}: ${err.message}`);
     process.exit(2);
   });
   child.on("close", (code, sig) => {
+    cleanup();
     if (sig) process.kill(process.pid, sig);
     else process.exitCode = code ?? 1;
   });
@@ -77,12 +90,14 @@ if (cmd === undefined || cmd === "help" || cmd === "-h" || cmd === "--help") {
   await installer(args);
 } else if (cmd === "audit") {
   const rest = args.slice(1);
-  if (!rest.some((a) => !a.startsWith("--"))) {
+  // --help is the child's to answer (it owns the flag list); unknown flags are rejected by it too.
+  if (rest.includes("--help") || rest.includes("-h")) {
+    run(process.execPath, [join(pkgRoot, "skills/tastecheck-pass/assets/cdp-qa.mjs"), "--help"]);
+  } else if (!rest.some((a, i) => !a.startsWith("-") && rest[i - 1] !== "--profile") && !rest.includes("--")) {
     console.error("tastecheck audit: missing <url-or-path>.\n");
-    console.error("Usage: tastecheck audit <url-or-path> [out-dir] [--json]");
+    console.error("Usage: tastecheck audit <url-or-path> [out-dir] [--json] [--no-link-fetch] [--profile <file> | --no-profile]");
     process.exit(2);
-  }
-  run(process.execPath, [join(pkgRoot, "skills/tastecheck-pass/assets/cdp-qa.mjs"), ...rest]);
+  } else run(process.execPath, [join(pkgRoot, "skills/tastecheck-pass/assets/cdp-qa.mjs"), ...rest]);
 } else if (cmd === "profile") {
   const { runProfile } = await import("./profile.mjs");
   process.exitCode = runProfile(args.slice(1));

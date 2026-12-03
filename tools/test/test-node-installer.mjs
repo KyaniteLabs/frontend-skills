@@ -2,7 +2,7 @@
 // Parity test: install.sh (bash) vs bin/install.mjs (Node) must produce identical trees and exit codes.
 import { spawnSync } from "node:child_process";
 import {
-  cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync, existsSync,
+  cpSync, symlinkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync, existsSync,
 } from "node:fs";
 import { join, relative } from "node:path";
 import { tmpdir } from "node:os";
@@ -72,22 +72,35 @@ const scenarios = [
   { name: "unknown flag", steps: [["--bogus"]] },
   { name: "help", steps: [["--help"]] },
   { name: "corrupted payload", corrupt: true, steps: [["--yes"]] },
+  { name: "conflicting --yes --no-commands", steps: [["--yes", "--no-commands"]] },
+  { name: "foreign symlink without --force", setup: (home) => { mkdirSync(join(home, ".agents/skills"), { recursive: true }); symlinkSync(tmpdir(), join(home, ".agents/skills/theming")); }, steps: [["--yes"]] },
+  { name: "foreign symlink with --force", setup: (home) => { mkdirSync(join(home, ".agents/skills"), { recursive: true }); symlinkSync(tmpdir(), join(home, ".agents/skills/theming")); }, steps: [["--yes", "--force"]] },
+  { name: "late conflict leaves earlier homes untouched", setup: (home) => { mkdirSync(join(home, ".codex/skills/web-typography"), { recursive: true }); }, steps: [["--yes"]] },
+  { name: "skill dir not in manifest", corrupt: "inventory", steps: [["--yes"]] },
 ];
 
-function corruptedRepo() {
+function corruptedRepo(kind) {
   const r = tmp("tastecheck-repo-");
   for (const e of ["skills", "commands", "tools/contracts", "skills.json", "install.sh"]) {
     mkdirSync(join(r, e, ".."), { recursive: true });
     cpSync(join(root, e), join(r, e), { recursive: true });
   }
-  const f = join(r, "skills", readdirSync(join(r, "skills")).sort()[0], "SKILL.md");
+  if (kind === "inventory") {
+    // a complete, valid-looking extra skill that skills.json does not list
+    const src = join(r, "skills", readdirSync(join(r, "skills"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()[0]);
+    cpSync(src, join(r, "skills", "zz-unlisted"), { recursive: true });
+    const f = join(r, "skills", "zz-unlisted", "SKILL.md");
+    writeFileSync(f, readFileSync(f, "utf8").replace(/^name:.*$/m, "name: zz-unlisted"));
+    return r;
+  }
+  const f = join(r, "skills", readdirSync(join(r, "skills"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()[0], "SKILL.md");
   writeFileSync(f, readFileSync(f, "utf8").replace(/^name:.*$/m, "name: wrong-name"));
   return r;
 }
 
 try {
   for (const sc of scenarios) {
-    const repoNode = sc.corrupt ? corruptedRepo() : root;
+    const repoNode = sc.corrupt ? corruptedRepo(sc.corrupt) : root;
     const hn = makeHome(sc.agentDirs);
     sc.setup?.(hn);
     const nodeCodes = [];
@@ -111,6 +124,15 @@ try {
       check(!nodeTree.some((l) => l.startsWith("L ")), "node: links remain after uninstall");
     }
     if (sc.name === "unknown flag") check(nodeCodes[0] === 2, `node: unknown flag exited ${nodeCodes[0]}`);
+    if (sc.name === "conflicting --yes --no-commands") check(nodeCodes[0] === 2 && !nodeTree.some((l) => /skills/.test(l)), "node: conflicting command switches must exit 2 without side effects");
+    if (sc.name === "foreign symlink without --force") {
+      check(nodeCodes[0] === 1, "node: a symlink owned by someone else must be a conflict");
+      check(lstatSync(join(hn, ".agents/skills/theming")).isSymbolicLink() && readlinkSync(join(hn, ".agents/skills/theming")) === tmpdir(), "node: foreign symlink was replaced");
+      check(!nodeTree.some((l) => l.startsWith("L .agents/skills/color-system")), "node: plan-first: no skill linked before the conflict was found");
+    }
+    if (sc.name === "foreign symlink with --force") check(nodeCodes[0] === 0 && nodeTree.some((l) => l.includes("theming.backup.TS")), "node: --force backs up a foreign symlink");
+    if (sc.name === "late conflict leaves earlier homes untouched") check(nodeCodes[0] === 1 && !nodeTree.some((l) => l.startsWith("L ")), "node: a conflict in a later home must leave earlier homes untouched");
+    if (sc.corrupt === "inventory") check(nodeCodes[0] === 1 && !nodeTree.some((l) => /skills|commands/.test(l)), "node: an unlisted skill directory fails preflight with no side effects");
     if (sc.corrupt) {
       check(nodeCodes[0] !== 0, "node: corrupt payload should fail");
       check(!nodeTree.some((l) => /skills|commands/.test(l)), "node: corrupt payload had side effects");
@@ -144,6 +166,13 @@ try {
     const un = await nodeRun(["--uninstall"], h, root);
     check(un.code === 0 && !existsSync(cmdFile), "copy-fallback: marked copy not removed on uninstall");
     check(existsSync(join(h, ".claude/commands/user-own.md")), "copy-fallback: uninstall removed a user's own file");
+    // an edited copy is the user's now: never deleted, never overwritten
+    await runInstall(["--yes"], { home: h, repoRoot: root, stdin: null, forceCopy: true, stdout: { write: () => {} }, stderr: { write: () => {} } });
+    writeFileSync(cmdFile, readFileSync(cmdFile, "utf8") + "\nmy own notes\n");
+    const un2 = await nodeRun(["--uninstall"], h, root);
+    check(un2.code === 0 && existsSync(cmdFile) && /my own notes/.test(readFileSync(cmdFile, "utf8")), "copy-fallback: an edited marked copy survives uninstall");
+    const re = await nodeRun(["--yes"], h, root);
+    check(re.code === 1 && /my own notes/.test(readFileSync(cmdFile, "utf8")), "copy-fallback: reinstall treats an edited copy as a conflict");
   }
 } catch (e) {
   failures.push(`unexpected error: ${e.stack || e}`);

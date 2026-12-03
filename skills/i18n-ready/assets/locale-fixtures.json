@@ -57,14 +57,14 @@
     },
     "currency": {
       "en": { "example": "$1,234.56", "currency": "USD", "intl_options": { "style": "currency", "currency": "USD" } },
-      "es": { "example": "1.234,56 US$", "currency": "USD", "intl_options": { "style": "currency", "currency": "USD", "currencyDisplay": "code" } }
+      "es": { "example": "1.234,56 USD", "currency": "USD", "intl_options": { "style": "currency", "currency": "USD", "currencyDisplay": "code" } }
     }
   },
   "stress_fixtures": {
     "_purpose": "Longest approved string per surface. Paste into the layout to verify containers handle expansion without truncation or overflow.",
     "nav.cta": {
       "en": "Start free trial",
-      "es": "Comience su prueba gratuita de 30 días sin tarjeta de crédito"
+      "es": "Comienza tu prueba gratuita de 30 días sin tarjeta de crédito"
     },
     "form.email_label": {
       "en": "Email address",
@@ -76,7 +76,7 @@
     },
     "error.network": {
       "en": "Connection failed. Check your network and try again.",
-      "es": "Error de conexión. Compruebe su red e inténtelo de nuevo."
+      "es": "Error de conexión. Comprueba tu red e inténtalo de nuevo."
     }
   },
   "logical_properties_checklist": [

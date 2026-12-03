@@ -73,6 +73,23 @@ Keep total orchestration under ~800ms or it feels slow. Exits usually skip the s
 | Content loading | skeleton shimmer | loop | linear (only here) |
 | Page/route | view transition / staggered reveal | 300–500ms | ease-out |
 
+## Legacy retrofit fallback (use ONLY when you cannot edit per-component animations)
+
+Prefer per-component `@media (prefers-reduced-motion: reduce)` rules (as in
+`assets/motion-tokens.css`) so subtle non-vestibular fades and feedback remain intact.
+Use this global kill switch **only** when retrofitting an uncontrolled legacy codebase:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+```
+
 ## Self-check
 - [ ] Only `transform`/`opacity` animated (layout changes via FLIP/View Transitions).
 - [ ] Durations 150–500ms by type; nothing sluggish (>500ms) for UI feedback.

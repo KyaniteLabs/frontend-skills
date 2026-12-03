@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Axis ticks fixed</title>
+<style>
+  body { margin: 0; background: #fbfaf7; color: #1d1b16; font: 18px/1.5 Georgia, serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { font-size: 2rem; margin: 0 0 1rem; }
+  button { min-height: 44px; min-width: 44px; padding: 0 1rem; font: inherit; color: #0b5a4a; background: #fbfaf7; border: 2px solid #0b5a4a; border-radius: 4px; }
+  button:focus-visible { outline: 3px solid #0b5a4a; outline-offset: 2px; }
+  .axis { position: relative; width: 240px; height: 2rem; font: 14px/1 ui-monospace, monospace; border-top: 2px solid #1d1b16; }
+  .axis span { position: absolute; top: 6px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Axis ticks fixed</h1>
+<div class="axis" aria-label="disk scale in GB"><span style="left:0.0px">0</span><span style="left:66.7px">33</span><span style="left:133.3px">66</span><span style="left:200.0px">99</span></div><p>Disk usage scale above.</p>
+</main>
+</body>
+</html>

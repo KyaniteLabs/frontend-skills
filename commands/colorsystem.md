@@ -3,7 +3,7 @@ description: Build or repair a purposeful, contrast-checked color system
 argument-hint: "[file/path or text, optional]"
 ---
 
-Load and apply the **color-system** skill (`~/.agents/skills/color-system/SKILL.md`).
+Load and apply the installed **color-system** skill (`~/.agents/skills/color-system/SKILL.md`, `.claude/skills/color-system/SKILL.md`, or repo-local `skills/color-system/SKILL.md`).
 
 Start from the brief and existing brand evidence. Produce the needed OKLCH ramps,
 semantic roles, mode mappings, and measured foreground/background pairs. Examples teach

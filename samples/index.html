@@ -1,7 +1,4 @@
 <!doctype html>
-<!-- release-facts:v1:start -->
-Release inventory: v1.7.1 · 20 skills · 20 canonical commands · 1 alias · 21 command files · 8 gallery systems.
-<!-- release-facts:v1:end -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>tastecheck — eight design systems, one product story</title>
 <meta name="description" content="The same product story and core IA rendered through eight committed tastecheck design systems — Copper, Swiss, Maximal, Concrete, Clay, Dispatch, Verge and Seed. Proof that a real design system makes one pitch read as distinct products, not eight recolors.">
@@ -44,14 +41,14 @@ main{padding-block:clamp(3rem,2rem + 4vw,5rem)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(19rem,100%),1fr));gap:1.4rem}
 .card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--s1);text-decoration:none;transition:border-color .18s,transform .18s}
 .card:hover{transform:translateY(-3px)}
-.card.copper:hover{border-color:var(--copper)} .card.swiss:hover{border-color:var(--swiss)} .card.maximal:hover{border-color:var(--maximal)} .card.concrete:hover{border-color:var(--concrete)} .card.clay:hover{border-color:var(--clay)} .card.dispatch:hover,.card.verge:hover{border-color:var(--dispatch)}
-.swatch{height:118px;display:flex;align-items:flex-end;padding:1rem;font-family:var(--mono);font-size:.72rem;letter-spacing:.06em}
+.card.copper:hover{border-color:var(--copper)} .card.swiss:hover{border-color:var(--swiss)} .card.maximal:hover{border-color:var(--maximal)} .card.concrete:hover{border-color:var(--concrete)} .card.clay:hover{border-color:var(--clay)} .card.dispatch:hover{border-color:var(--dispatch)} .card.verge:hover{border-color:var(--verge)} .card.tasteroll:hover{border-color:#f27c54}
+.swatch{height:118px;display:flex;align-items:flex-end;padding:1rem;font-family:var(--mono);font-size:.75rem;letter-spacing:.06em}
 .swatch.copper{background:radial-gradient(120% 140% at 80% 10%,#3a2415,#0b0d12);color:#e08a3a}
 .swatch.swiss{background:#f7f6f2;color:#c5331b}
 .swatch.maximal{background:linear-gradient(120deg,#14101a 40%,#ff3d8b);color:#ffd23e}
 .swatch.concrete{background:#0c0c0c;color:#ff4d00;border-bottom:3px solid #ff4d00}
 .swatch.clay{background:#faf6f0;color:#b5532f}
-.swatch.dispatch{margin-bottom:0;background:radial-gradient(120% 140% at 82% 8%,#12281f,#0a0f0d);color:#2dd4a8}.swatch.verge{background:linear-gradient(135deg,#f7f9fa,#e0f0f4);color:#0d7490}.swatch.tasteroll{background:linear-gradient(135deg,#1a1310,#2a1a14);color:#c8512e}
+.swatch.dispatch{margin-bottom:0;background:radial-gradient(120% 140% at 82% 8%,#12281f,#0a0f0d);color:#2dd4a8}.swatch.verge{background:linear-gradient(135deg,#f7f9fa,#e0f0f4);color:#0d7490}.swatch.tasteroll{background:linear-gradient(135deg,#1a1310,#2a1a14);color:#f27c54}
 .body{padding:1.4rem;display:flex;flex-direction:column;gap:.5rem;flex:1}
 .name{font-size:1.35rem;font-weight:660;letter-spacing:-.01em}
 .name .dot{display:inline-block;width:.7rem;height:.7rem;border-radius:50%;margin-right:.55rem;vertical-align:middle}
@@ -71,7 +68,7 @@ footer b{color:var(--ink)} footer b i{color:var(--copper);font-style:normal}
   <p class="kicker"><b>tastecheck</b> · samples · one product story, eight design systems</p>
   <h1>One page. Eight committed design systems.</h1>
   <p class="lede">Every sample below ships the <strong>same product story</strong>. The variable is the committed design system — so the difference you see is taste, not a new pitch.</p>
-  <p class="note">That's the whole point of the interview: a real design system makes one product read as distinct products through <strong>structure</strong>, rhythm, type, color, and interaction. These eight don't share a section order or a skills layout — the spec-sheet leads with its index, the shipping log with a timeline, the bento demonstrates first. Not eight recolors of one skeleton. Run the repo verification gate and browser QA checklist before making release claims.</p>
+  <p class="note">That's the whole point of the interview: a real design system makes one product read as distinct products through <strong>structure</strong>, rhythm, type, color, and interaction. These eight don't share a section order or a skills layout — the spec-sheet leads with its index, the shipping log with a timeline, the editorial bento demonstrates first. Not eight recolors of one skeleton.</p>
 </div></header>
 
 <main id="main"><div class="wrap">
@@ -134,8 +131,8 @@ footer b{color:var(--ink)} footer b i{color:var(--copper);font-style:normal}
       <div class="swatch verge" aria-hidden="true">#f7f9fa · #0d7490 · #1a2228</div>
       <div class="body">
         <div class="name"><span class="dot" aria-hidden="true"></span>Verge / Clinical evidence</div>
-        <p class="desc">Cool, measured, evidence-led. Serif display over ice-white with teal accent and measurement annotations — a hypothesis→method→verdict reading order. The first serif system in the gallery.</p>
-        <div class="meta"><span>Fraunces</span><span>Spline Sans</span><span>evidence cards</span><span>teal on ice</span></div>
+        <p class="desc">Cool, measured, evidence-led. Editorial serif display over ice-white with teal accent and measurement annotations — a hypothesis→method→verdict reading order with zero external font requests.</p>
+        <div class="meta"><span>Editorial Serif</span><span>System Sans</span><span>evidence cards</span><span>teal on ice</span></div>
         <span class="open">Open sample →</span>
       </div>
     </a>
@@ -151,5 +148,10 @@ footer b{color:var(--ink)} footer b i{color:var(--copper);font-style:normal}
   </div>
 </div></main>
 
-<footer><div class="wrap"><b>taste<i>check</i></b><span>taste is the only moat · MIT · github.com/KyaniteLabs/tastecheck</span></div></footer>
+<footer><div class="wrap"><b>taste<i>check</i></b><span><a href="../index.html">Home</a> · <a href="../tasteroll.html">TasteRoll</a> · <a href="../demos/index.html">Demos</a> · MIT</span></div></footer>
+<template id="release-inventory">
+<!-- release-facts:v1:start -->
+Release inventory: v2.0.0 · 20 skills · 20 canonical commands · 1 alias · 21 command files · 8 gallery systems.
+<!-- release-facts:v1:end -->
+</template>
 </body></html>

@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>tastecheck — Verge / Clinical evidence sample</title>
 <meta name="description" content="Verge / Clinical: a cool, measured, evidence-led tastecheck sample — serif display over an ice-white field with teal accent, measurement annotations, and a hypothesis→evidence→verdict reading order. Proof that a real design system makes one pitch read as a distinct product.">
-<meta name="keywords" content="tastecheck, design system, clinical web design, evidence-led, serif typography, Fraunces, Spline Sans, measurement annotations, anti-slop, design sample">
+<meta name="keywords" content="tastecheck, design system, clinical web design, evidence-led, serif typography, measurement annotations, anti-slop, design sample">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f7f9fa">
 <link rel="icon" href="../../favicon.ico">
@@ -15,23 +15,23 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="tastecheck — Verge / Clinical evidence sample">
 <meta name="twitter:description" content="A cool, measured, evidence-led design system: serif display over ice-white with teal accent and measurement annotations.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Spline+Sans:wght@400;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
+/* Zero external CDN requests: self-hosted/system metric-matched editorial stack */
+@font-face{font-family:"Verge Serif";src:local("Iowan Old Style"),local("Palatino Linotype"),local("Georgia"),local("Times New Roman");size-adjust:100%;ascent-override:92%;descent-override:24%;line-gap-override:0%}
+@font-face{font-family:"Verge Sans";src:local("SF Pro Text"),local("Segoe UI"),local("Helvetica Neue"),local("Liberation Sans"),local("Arial");size-adjust:100%;ascent-override:90%;descent-override:22%;line-gap-override:0%}
 :root{
   --bg:#f7f9fa; --s1:#eef2f4; --s2:#e2e8ec; --line:#cdd5db;
-  --ink:#1a2228; --muted:#5d6b75;
+  --ink:#1a2228; --muted:#505e68;
   --teal:#0d7490; --teal-deep:#0a5a6f; --teal-pale:#e0f0f4;
   --hazard:#c2410c;
-  --serif:"Fraunces",Georgia,"Times New Roman",serif;
-  --sans:"Spline Sans",system-ui,-apple-system,sans-serif;
-  --mono:"DM Mono",ui-monospace,Menlo,monospace;
+  --serif:"Verge Serif","Iowan Old Style",Georgia,"Times New Roman",serif;
+  --sans:"Verge Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
   --r:6px; --r-card:10px;
 }
 *{box-sizing:border-box;margin:0}
 html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.65;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.65;overflow-x:clip}
 a{color:inherit}:focus-visible{outline:2px solid var(--teal);outline-offset:3px;border-radius:3px}
 .skip{position:absolute;left:-999px}.skip:focus{left:14px;top:14px;z-index:99;background:var(--teal);color:#fff;padding:.6em 1em;border-radius:var(--r)}
 .wrap{max-width:1080px;margin:0 auto;padding-inline:clamp(1.25rem,1rem + 3vw,2.8rem)}
@@ -126,9 +126,9 @@ h2{font-family:var(--serif);font-weight:600;font-size:clamp(1.9rem,1.4rem + 2.4v
 footer{border-top:1px solid var(--line);padding-block:2rem;color:var(--muted);font-size:.88rem}
 footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}footer b{color:var(--ink);font-weight:600}footer b i{color:var(--teal);font-style:italic}
 
-.js .rv{opacity:0;transform:translateY(14px)}
-.js .rv.in{opacity:1;transform:none;transition:opacity .4s cubic-bezier(.16,1,.3,1),transform .4s cubic-bezier(.16,1,.3,1)}
-@media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none}*{transition-duration:.01ms!important}}
+.rv{opacity:1;transform:none;transition:opacity .4s cubic-bezier(.16,1,.3,1),transform .4s cubic-bezier(.16,1,.3,1)}
+.rv[data-reveal="pending"]{opacity:0;transform:translateY(14px)}
+@media(prefers-reduced-motion:reduce){.rv[data-reveal="pending"]{opacity:1;transform:none}*{transition-duration:.01ms!important}}
 </style><style id="tc-nav">
 :root{--tc-bg:var(--bg);--tc-ink:var(--ink);--tc-line:var(--line);--tc-muted:var(--muted);--tc-accent:var(--teal)}
 .tc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem 1.2rem;justify-content:space-between;background:var(--tc-bg);color:var(--tc-ink);border-bottom:1px solid var(--tc-line);padding:.55rem clamp(1rem,3vw,2rem);font:600 .8rem var(--sans)}
@@ -143,7 +143,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="tc-bar"><a class="tc-home" href="../../">&#8617; tastecheck</a><nav class="tc-grp tc-samples" aria-label="Design-system samples"><span class="tc-lbl">Samples</span><a href="../copper/">Copper</a><a href="../swiss/">Swiss</a><a href="../maximal/">Maximal</a><a href="../concrete/">Concrete</a><a href="../clay/">Clay</a><a href="../dispatch/">Dispatch</a><a href="../verge/" aria-current="page">Verge</a><a href="../">Gallery</a></nav></div>
+<div class="tc-bar"><a class="tc-home" href="../../">&#8617; tastecheck</a><nav class="tc-grp tc-samples" aria-label="Design-system samples"><span class="tc-lbl">Samples</span><a href="../copper/">Copper</a><a href="../swiss/">Swiss</a><a href="../maximal/">Maximal</a><a href="../concrete/">Concrete</a><a href="../clay/">Clay</a><a href="../dispatch/">Dispatch</a><a href="../verge/" aria-current="page">Verge</a><a href="../tasteroll/">Seed</a><a href="../">Gallery</a></nav></div>
 <header><div class="wrap nav">
   <span class="brand">taste<i>check</i></span>
   <details><summary aria-label="Menu">Menu ▾</summary><div class="menu"><a href="#skills">Skills</a><a href="#method">Method</a><a href="#why">Findings</a><a href="#install">Install</a></div></details>
@@ -154,7 +154,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
   <div>
     <span class="kicker">design intelligence · measured</span>
     <h1>Make it yours, not the <em>average</em>.</h1>
-    <p class="lede">Every AI builds the same site. tastecheck interviews you into a real design system first — then 19 skills make sure your agent ships taste, not slop.</p>
+    <p class="lede">Every AI builds the same site. tastecheck interviews you into a real design system first — then 20 skills make sure your agent ships taste, not slop.</p>
     <div class="actions"><a class="btn btn-primary" href="https://github.com/KyaniteLabs/tastecheck">Run a taste check →</a><a class="btn btn-ghost" href="#skills">See the skills</a></div>
     <p class="trust">Works with <b>Claude Code</b> · <b>Codex</b> · <b>Gemini</b> · <b>Cursor</b> · MIT</p>
   </div>
@@ -165,29 +165,30 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 </div></section>
 
 <section id="skills"><div class="wrap rv">
-  <p class="eyebrow">nineteen skills</p>
+  <p class="eyebrow">twenty skills</p>
   <h2>What you get. All of it.</h2>
   <p class="slede">Each skill is a checkable contract — a real outcome you can hold, not a vibe.</p>
   <div class="skills-g">
     <div class="sk feat"><div class="n">00</div><h3>design-system-interview</h3><p>Grills you into a committed system + tokens before a line of code.</p></div>
-    <div class="sk"><div class="n">01</div><h3>improve-existing-website</h3><p>Audit a site, infer its intended system, and make it true.</p></div>
-    <div class="sk"><div class="n">02</div><h3>color-system</h3><p>OKLCH palettes that pass contrast.</p></div>
-    <div class="sk"><div class="n">03</div><h3>web-typography</h3><p>Scale, measure, rhythm, font loading.</p></div>
-    <div class="sk"><div class="n">04</div><h3>spacing-system</h3><p>One --space-* scale; section rhythm.</p></div>
-    <div class="sk"><div class="n">05</div><h3>theming</h3><p>Light + dark + high-contrast from one token set.</p></div>
-    <div class="sk"><div class="n">06</div><h3>responsive-layout</h3><p>Survives any width.</p></div>
-    <div class="sk"><div class="n">07</div><h3>component-states</h3><p>Every interactive state + ARIA.</p></div>
-    <div class="sk"><div class="n">08</div><h3>form-ux</h3><p>Forms people actually finish.</p></div>
-    <div class="sk"><div class="n">09</div><h3>empty-states</h3><p>Empty / loading / error, handled.</p></div>
-    <div class="sk feat"><div class="n">10</div><h3>micro-motion</h3><p>Motion confirms origin and state without taking over.</p></div>
-    <div class="sk"><div class="n">11</div><h3>data-viz</h3><p>Honest, Tufte-informed charts.</p></div>
-    <div class="sk"><div class="n">12</div><h3>art-direction</h3><p>Imagery, illustration, iconography as committed decisions.</p></div>
-    <div class="sk"><div class="n">13</div><h3>a11y-pass</h3><p>Runnable WCAG 2.2 AA audit.</p></div>
-    <div class="sk"><div class="n">14</div><h3>cognitive-a11y</h3><p>ADHD · autism · dyslexia · neurodivergence.</p></div>
-    <div class="sk"><div class="n">15</div><h3>i18n-ready</h3><p>Multilingual-resilient UI; EN/ES first-class.</p></div>
-    <div class="sk"><div class="n">16</div><h3>deslop-ui</h3><p>Strip the AI tells — visual and structural.</p></div>
-    <div class="sk"><div class="n">17</div><h3>humanize-copy</h3><p>Remove the ChatGPT accent from writing.</p></div>
-    <div class="sk gate"><div class="n">18</div><h3>tastecheck-pass</h3><p>The ship gate: every self-check, run + reported. With a pasteable auditor.</p></div>
+    <div class="sk"><div class="n">01</div><h3>tasteroll</h3><p>Roll a seeded, constrained design direction inside contrast &amp; craft rails.</p></div>
+    <div class="sk"><div class="n">02</div><h3>improve-existing-website</h3><p>Audit a site, infer its intended system, and make it true.</p></div>
+    <div class="sk"><div class="n">03</div><h3>color-system</h3><p>OKLCH palettes that pass contrast.</p></div>
+    <div class="sk"><div class="n">04</div><h3>web-typography</h3><p>Scale, measure, rhythm, font loading.</p></div>
+    <div class="sk"><div class="n">05</div><h3>spacing-system</h3><p>One --space-* scale; section rhythm.</p></div>
+    <div class="sk"><div class="n">06</div><h3>theming</h3><p>Light + dark + high-contrast from one token set.</p></div>
+    <div class="sk"><div class="n">07</div><h3>responsive-layout</h3><p>Survives any width.</p></div>
+    <div class="sk"><div class="n">08</div><h3>component-states</h3><p>Every interactive state + ARIA.</p></div>
+    <div class="sk"><div class="n">09</div><h3>form-ux</h3><p>Forms people actually finish.</p></div>
+    <div class="sk"><div class="n">10</div><h3>empty-states</h3><p>Empty / loading / error, handled.</p></div>
+    <div class="sk feat"><div class="n">11</div><h3>micro-motion</h3><p>Motion confirms origin and state without taking over.</p></div>
+    <div class="sk"><div class="n">12</div><h3>data-viz</h3><p>Honest, Tufte-informed charts &amp; vernier telemetry.</p></div>
+    <div class="sk"><div class="n">13</div><h3>art-direction</h3><p>Imagery, illustration, iconography as committed decisions.</p></div>
+    <div class="sk"><div class="n">14</div><h3>a11y-pass</h3><p>Runnable WCAG 2.2 AA audit.</p></div>
+    <div class="sk"><div class="n">15</div><h3>cognitive-a11y</h3><p>ADHD · autism · dyslexia · neurodivergence.</p></div>
+    <div class="sk"><div class="n">16</div><h3>i18n-ready</h3><p>Multilingual-resilient UI; EN/ES first-class.</p></div>
+    <div class="sk"><div class="n">17</div><h3>deslop-ui</h3><p>Strip 2024 &amp; 2026 AI tells without flattening craft.</p></div>
+    <div class="sk"><div class="n">18</div><h3>humanize-copy</h3><p>Remove the LLM accent and dev-artifact leaks.</p></div>
+    <div class="sk gate"><div class="n">19</div><h3>tastecheck-pass</h3><p>The ship gate: every self-check, run + reported. With a pasteable auditor.</p></div>
   </div>
 </div></section>
 
@@ -223,11 +224,11 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 <footer><div class="wrap"><b>taste<i>check</i></b><span>taste is the only moat · MIT · sample · Verge / Clinical evidence</span></div></footer>
 
 <script>
-document.documentElement.classList.add('js');
-document.querySelector('summary')?.addEventListener('click',function(){var s=this;setTimeout(function(){s.setAttribute('aria-expanded',s.closest('details').open)},0)});
 (function(){var rm=matchMedia('(prefers-reduced-motion: reduce)').matches;var els=[].slice.call(document.querySelectorAll('.rv'));
- if(rm||!('IntersectionObserver'in window)){els.forEach(e=>e.classList.add('in'));return;}
- var io=new IntersectionObserver(function(es){es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}})},{threshold:0,rootMargin:'0px 0px -8% 0px'});
- els.forEach(e=>io.observe(e));setTimeout(()=>els.forEach(e=>e.classList.add('in')),1500);})();
+ if(rm||!('IntersectionObserver'in window))return;
+ var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.dataset.reveal='shown';io.unobserve(en.target);}})},{threshold:0,rootMargin:'0px 0px -8% 0px'});
+ els.forEach(function(e){if(e.getBoundingClientRect().top>window.innerHeight*.96){e.dataset.reveal='pending';io.observe(e);}});
+ window.addEventListener('pageshow',function(){els.forEach(function(e){e.dataset.reveal='shown';});});
+ setTimeout(function(){els.forEach(function(e){e.dataset.reveal='shown';});},1500);})();
 </script>
 </body></html>

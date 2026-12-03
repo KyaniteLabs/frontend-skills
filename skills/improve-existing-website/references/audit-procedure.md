@@ -44,7 +44,7 @@ real sites is usually hierarchy, not aesthetics.)
 
 ## Output of the audit
 
-Fill the "likely system" block in SKILL.md step 3 — every line annotated with its
+Complete `../assets/INFERRED-SYSTEM.template.md` — every line annotated with its
 evidence: `Type stance: editorial serif display (the H1 and pull-quotes already use
-Lora; body is system) — KEEP, formalize`. Then the signal/drift split
+Lora; body is system) — KEEP, formalize`. Then apply the signal/drift split
 (`signal-vs-drift.md`) before touching anything.

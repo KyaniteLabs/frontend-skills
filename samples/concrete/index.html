@@ -18,8 +18,8 @@
 <meta name="twitter:description" content="Concrete / Brutalist: a raw, mechanical, monochrome tastecheck sample — a ruled spec-sheet with oversized mono numerals and a dense ledger table, achromatic plus one hazard accent.">
 <meta name="twitter:image" content="https://kyanitelabs.github.io/tastecheck/docs/hero/eight-systems.png">
 <style>
-@font-face{font-family:"Grotesk";src:url("fonts/space-grotesk-700.woff2") format("woff2");font-weight:700;font-display:block}
-@font-face{font-family:"Grotesk";src:url("fonts/space-grotesk-500.woff2") format("woff2");font-weight:500;font-display:block}
+@font-face{font-family:"Grotesk";src:url("fonts/space-grotesk-700.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Grotesk";src:url("fonts/space-grotesk-500.woff2") format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:"Mono";src:url("fonts/space-mono-400.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Mono";src:url("fonts/space-mono-700.woff2") format("woff2");font-weight:700;font-display:swap}
 :root{
@@ -30,7 +30,7 @@
 }
 *{box-sizing:border-box;margin:0}
 html{scroll-behavior:smooth}
-body{background:var(--concrete);color:var(--ink);font-family:var(--mono);line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body{background:var(--concrete);color:var(--ink);font-family:var(--mono);line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:clip}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .install :focus-visible{outline-color:var(--paper)}
@@ -93,10 +93,10 @@ h2{font:700 clamp(1.8rem,1.3rem + 2.4vw,3rem) var(--disp);line-height:1;letter-s
 .cmd{font:400 clamp(.82rem,.7rem + .5vw,1rem) var(--mono);border:2px solid var(--paper);padding:1.1rem 1.3rem;margin-top:1.2rem;overflow-x:auto}.cmd .c{color:var(--paper);font-weight:700}
 footer{border-top:3px solid var(--ink);padding-block:2rem;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em}
 footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}footer b{font-family:var(--disp)}footer b i{font-style:normal;color:var(--hazard)}
-/* reveal — hard, fast; gated behind .js so content shows without JS */
-.js .rv{opacity:0;transform:translateY(10px)}
-.js .rv.in{opacity:1;transform:none;transition:opacity .14s linear,transform .14s linear}
-@media(prefers-reduced-motion:reduce){.js .rv{opacity:1;transform:none}*{transition-duration:.01ms!important}}
+/* progressive reveal — content visible by default; JS marks only offscreen elements */
+.rv{opacity:1;transform:none;transition:opacity .14s linear,transform .14s linear}
+.rv[data-reveal="pending"]{opacity:0;transform:translateY(10px)}
+@media(prefers-reduced-motion:reduce){.rv[data-reveal="pending"]{opacity:1;transform:none}*{transition-duration:.01ms!important}}
 </style><style id="tc-nav">
 :root{--tc-bg:var(--concrete);--tc-ink:var(--ink);--tc-line:var(--line);--tc-muted:var(--muted);--tc-accent:var(--hazard)}
 .tc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem 1.2rem;justify-content:space-between;background:var(--tc-bg);color:var(--tc-ink);border-bottom:1px solid var(--tc-line);padding:.55rem clamp(1rem,3vw,2rem);font:600 .8rem system-ui,-apple-system,sans-serif}
@@ -117,7 +117,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="tc-bar"><a class="tc-home" href="../../">&#8617; tastecheck</a><nav class="tc-grp tc-samples" aria-label="Design-system samples"><span class="tc-lbl">Samples</span><a href="../copper/">Copper</a><a href="../swiss/">Swiss</a><a href="../maximal/">Maximal</a><a href="../concrete/" aria-current="page">Concrete</a><a href="../clay/">Clay</a><a href="../dispatch/">Dispatch</a><a href="../verge/">Verge</a><a href="../">Gallery</a></nav><div class="tc-pal" role="group" aria-label="Color palette"><span class="tc-lbl">Palette</span><button type="button" data-pal="a" aria-pressed="true" aria-label="Hazard palette" title="Hazard" style="background:#ff4d00"></button><button type="button" data-pal="b" aria-pressed="false" aria-label="Acid palette" title="Acid" style="background:#b8ff2e"></button><button type="button" data-pal="c" aria-pressed="false" aria-label="Cyan palette" title="Cyan" style="background:#33d6ff"></button><button type="button" data-pal="d" aria-pressed="false" aria-label="Magenta palette" title="Magenta" style="background:#ff3d8b"></button></div></div>
+<div class="tc-bar"><a class="tc-home" href="../../">&#8617; tastecheck</a><nav class="tc-grp tc-samples" aria-label="Design-system samples"><span class="tc-lbl">Samples</span><a href="../copper/">Copper</a><a href="../swiss/">Swiss</a><a href="../maximal/">Maximal</a><a href="../concrete/" aria-current="page">Concrete</a><a href="../clay/">Clay</a><a href="../dispatch/">Dispatch</a><a href="../verge/">Verge</a><a href="../tasteroll/">Seed</a><a href="../">Gallery</a></nav><div class="tc-pal" role="group" aria-label="Color palette"><span class="tc-lbl">Palette</span><button type="button" data-pal="a" aria-pressed="true" aria-label="Hazard palette" title="Hazard" style="background:#ff4d00"></button><button type="button" data-pal="b" aria-pressed="false" aria-label="Acid palette" title="Acid" style="background:#b8ff2e"></button><button type="button" data-pal="c" aria-pressed="false" aria-label="Cyan palette" title="Cyan" style="background:#33d6ff"></button><button type="button" data-pal="d" aria-pressed="false" aria-label="Magenta palette" title="Magenta" style="background:#ff3d8b"></button></div></div>
 <header><div class="wrap nav">
   <span class="brand">taste<i>check</i></span>
   <details><summary aria-label="Menu">Menu ▾</summary><div class="menu"><a href="#skills">Index</a><a href="#how">Procedure</a><a href="#why">Rejected</a><a href="#install">Deploy</a></div></details>
@@ -127,34 +127,35 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 <section class="hero"><div class="wrap">
   <span class="tag lbl">[00] design intelligence for AI agents</span>
   <h1>Make it <span class="hz">yours</span>, not the average.</h1>
-  <p class="lede">Every AI builds the same site. tastecheck interviews you into a real design system first — then 19 skills make sure your agent ships taste, not slop.</p>
+  <p class="lede">Every AI builds the same site. tastecheck interviews you into a real design system first — then 20 skills make sure your agent ships taste, not slop.</p>
   <div class="actions"><a class="btn btn-primary" href="https://github.com/KyaniteLabs/tastecheck">Run a taste check →</a><a class="btn btn-ghost" href="#skills">See the skills</a></div>
   <p class="trust">Works with <b>Claude Code</b> · <b>Codex</b> · <b>Gemini</b> · <b>Cursor</b> · MIT</p>
 </div></section>
 
 <section id="skills"><div class="wrap rv">
-  <div class="sechead"><span class="fig">Fig. 01</span><h2>Nineteen skills. Zero vibes.</h2></div>
+  <div class="sechead"><span class="fig">Fig. 01</span><h2>Twenty skills. Zero vibes.</h2></div>
   <p class="slede">The bill of materials. Each one is a checkable contract — a value, a count, a yes/no — not a vibe.</p>
   <div class="tbl">
     <div class="trow"><span class="ix">00</span><span class="nm">design-system-interview</span><span class="ds">Grills you into a committed system + tokens before code.</span></div>
-    <div class="trow"><span class="ix">01</span><span class="nm">improve-existing-website</span><span class="ds">Audit a site, infer its intended system, and make it true.</span></div>
-    <div class="trow"><span class="ix">02</span><span class="nm">color-system</span><span class="ds">OKLCH palettes that pass contrast.</span></div>
-    <div class="trow"><span class="ix">03</span><span class="nm">web-typography</span><span class="ds">Scale, measure, rhythm, font loading.</span></div>
-    <div class="trow"><span class="ix">04</span><span class="nm">spacing-system</span><span class="ds">One --space-* scale; section rhythm.</span></div>
-    <div class="trow"><span class="ix">05</span><span class="nm">theming</span><span class="ds">Light + dark + high-contrast from one token set.</span></div>
-    <div class="trow"><span class="ix">06</span><span class="nm">responsive-layout</span><span class="ds">Survives any width.</span></div>
-    <div class="trow"><span class="ix">07</span><span class="nm">component-states</span><span class="ds">Every interactive state + ARIA.</span></div>
-    <div class="trow"><span class="ix">08</span><span class="nm">form-ux</span><span class="ds">Forms people actually finish.</span></div>
-    <div class="trow"><span class="ix">09</span><span class="nm">empty-states</span><span class="ds">Empty / loading / error, handled.</span></div>
-    <div class="trow"><span class="ix">10</span><span class="nm">micro-motion</span><span class="ds">Purpose / interruption / reduced-motion, specified.</span></div>
-    <div class="trow"><span class="ix">11</span><span class="nm">data-viz</span><span class="ds">Honest, Tufte-informed charts.</span></div>
-    <div class="trow"><span class="ix">12</span><span class="nm">art-direction</span><span class="ds">Imagery, illustration, iconography as commitments.</span></div>
-    <div class="trow"><span class="ix">13</span><span class="nm">a11y-pass</span><span class="ds">Runnable WCAG 2.2 AA audit.</span></div>
-    <div class="trow"><span class="ix">14</span><span class="nm">cognitive-a11y</span><span class="ds">ADHD · autism · dyslexia · neurodivergence.</span></div>
-    <div class="trow"><span class="ix">15</span><span class="nm">i18n-ready</span><span class="ds">Multilingual-resilient UI; EN/ES first-class.</span></div>
-    <div class="trow"><span class="ix">16</span><span class="nm">deslop-ui</span><span class="ds">Strip the AI tells — visual and structural.</span></div>
-    <div class="trow"><span class="ix">17</span><span class="nm">humanize-copy</span><span class="ds">Remove the ChatGPT accent from writing.</span></div>
-    <div class="trow"><span class="ix">18</span><span class="nm">tastecheck-pass</span><span class="ds">The ship gate: every self-check, run + reported.</span></div>
+    <div class="trow"><span class="ix">01</span><span class="nm">tasteroll</span><span class="ds">Roll a seeded, constrained design direction inside contrast &amp; craft rails.</span></div>
+    <div class="trow"><span class="ix">02</span><span class="nm">improve-existing-website</span><span class="ds">Audit a site, infer its intended system, and make it true.</span></div>
+    <div class="trow"><span class="ix">03</span><span class="nm">color-system</span><span class="ds">OKLCH palettes that pass contrast.</span></div>
+    <div class="trow"><span class="ix">04</span><span class="nm">web-typography</span><span class="ds">Scale, measure, rhythm, font loading.</span></div>
+    <div class="trow"><span class="ix">05</span><span class="nm">spacing-system</span><span class="ds">One --space-* scale; section rhythm.</span></div>
+    <div class="trow"><span class="ix">06</span><span class="nm">theming</span><span class="ds">Light + dark + high-contrast from one token set.</span></div>
+    <div class="trow"><span class="ix">07</span><span class="nm">responsive-layout</span><span class="ds">Survives any width.</span></div>
+    <div class="trow"><span class="ix">08</span><span class="nm">component-states</span><span class="ds">Every interactive state + ARIA.</span></div>
+    <div class="trow"><span class="ix">09</span><span class="nm">form-ux</span><span class="ds">Forms people actually finish.</span></div>
+    <div class="trow"><span class="ix">10</span><span class="nm">empty-states</span><span class="ds">Empty / loading / error, handled.</span></div>
+    <div class="trow"><span class="ix">11</span><span class="nm">micro-motion</span><span class="ds">Purpose / interruption / reduced-motion, specified.</span></div>
+    <div class="trow"><span class="ix">12</span><span class="nm">data-viz</span><span class="ds">Honest, Tufte-informed charts &amp; vernier telemetry.</span></div>
+    <div class="trow"><span class="ix">13</span><span class="nm">art-direction</span><span class="ds">Imagery, illustration, iconography as commitments.</span></div>
+    <div class="trow"><span class="ix">14</span><span class="nm">a11y-pass</span><span class="ds">Runnable WCAG 2.2 AA audit.</span></div>
+    <div class="trow"><span class="ix">15</span><span class="nm">cognitive-a11y</span><span class="ds">ADHD · autism · dyslexia · neurodivergence.</span></div>
+    <div class="trow"><span class="ix">16</span><span class="nm">i18n-ready</span><span class="ds">Multilingual-resilient UI; EN/ES first-class.</span></div>
+    <div class="trow"><span class="ix">17</span><span class="nm">deslop-ui</span><span class="ds">Strip 2024 &amp; 2026 AI tells without flattening craft.</span></div>
+    <div class="trow"><span class="ix">18</span><span class="nm">humanize-copy</span><span class="ds">Remove the LLM accent and dev-artifact leaks.</span></div>
+    <div class="trow"><span class="ix">19</span><span class="nm">tastecheck-pass</span><span class="ds">The ship gate: every self-check, run + reported.</span></div>
   </div>
 </div></section>
 
@@ -187,12 +188,12 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 <footer><div class="wrap"><b>taste<i>check</i></b><span>taste is the only moat · MIT · sample · Concrete / Brutalist</span></div></footer>
 
 <script>
-document.documentElement.classList.add('js');
-document.querySelector('summary')?.addEventListener('click',function(){var s=this;setTimeout(function(){s.setAttribute('aria-expanded',s.closest('details').open)},0)});
 (function(){var rm=matchMedia('(prefers-reduced-motion: reduce)').matches;var els=[].slice.call(document.querySelectorAll('.rv'));
- if(rm||!('IntersectionObserver'in window)){els.forEach(e=>e.classList.add('in'));return;}
- var io=new IntersectionObserver(function(es){es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}})},{threshold:0,rootMargin:'0px 0px -8% 0px'});
- els.forEach(e=>io.observe(e));setTimeout(()=>els.forEach(e=>e.classList.add('in')),1500);})();
+ if(rm||!('IntersectionObserver'in window))return;
+ var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.dataset.reveal='shown';io.unobserve(en.target);}})},{threshold:0,rootMargin:'0px 0px -8% 0px'});
+ els.forEach(function(e){if(e.getBoundingClientRect().top>window.innerHeight*.96){e.dataset.reveal='pending';io.observe(e);}});
+ window.addEventListener('pageshow',function(){els.forEach(function(e){e.dataset.reveal='shown';});});
+ setTimeout(function(){els.forEach(function(e){e.dataset.reveal='shown';});},1500);})();
 </script>
 <script>(function(){var P={"a": {"--hazard": "#ff4d00"}, "b": {"--hazard": "#b8ff2e"}, "c": {"--hazard": "#33d6ff"}, "d": {"--hazard": "#ff3d8b"}};var r=document.documentElement;document.querySelectorAll(".tc-pal button").forEach(function(b){b.addEventListener("click",function(){var p=P[b.dataset.pal];if(!p)return;Object.keys(p).forEach(function(k){r.style.setProperty(k,p[k])});document.querySelectorAll(".tc-pal button").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});});});})();</script>
 </body></html>

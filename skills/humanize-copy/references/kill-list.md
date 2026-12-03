@@ -39,13 +39,24 @@ it's a placeholder for a missing description. Say what actually happens instead.
 | "Picture this / Imagine a world where / As a [role], you know" | faked empathy | a specific grainy detail |
 | "This article aims to explore…" | unsure framing | "This shows you…" / just do it |
 | "It's important to note / It could be argued / Generally speaking" | hedging | cut; commit to the claim |
+| "Quietly [verb]" / "Opinionated" / "Craft-first" / "Zero-friction" | 2026 indie-SaaS LLM tells | show the concrete mechanism or constraint |
+| "Built for people who…" / "The [X] that actually [Y]" / "No fluff, just…" | 2026 product-copy templates | name the actual user job and tool |
+| "At its core" | filler throat-clearing | delete; state the claim directly |
+
+## Production copy & dev-artifact leak list (zero tolerance in shipped UI)
+
+| Leak category | Examples to catch | Fix |
+|---|---|---|
+| Dev markers | `INTERNAL`, `TODO:`, `FIXME:`, `WIP`, `DEV-NOTE`, `DO NOT SHIP`, CI instructions | delete from public surface |
+| Container / host paths | `/app/`, `/workspace/`, `/workspaces/`, `/srv/`, `/opt/`, `/Users/`, `/home/` | never expose filesystem paths in UI copy |
+| Runtime / template leaks | `undefined`, `NaN`, `[object Object]`, `{{key}}`, raw `ERR_TIMEOUT_402` | format cleanly or show actionable recovery copy |
 
 ## Before / after rewrites
 
 **Buzzword stack**
 - ✗ "We empower users to leverage a comprehensive ecosystem to optimize their
   workflows and foster innovation."
-- ✓ "We give you one place to run your work, so your team moves faster."
+- ✓ "Track orders, shift notes, and invoices in one tab instead of four spreadsheets."
 
 **Spatial metaphor**
 - ✗ "A beacon in the evolving landscape of data security."

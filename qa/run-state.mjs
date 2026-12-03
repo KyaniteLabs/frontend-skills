@@ -46,6 +46,7 @@ export function createRunState(repositoryRoot) {
     root: workRoot,
     home: (id) => pathFor("homes", id),
     xdg: (id) => pathFor("isolated-state", id),
+    tmp: (id) => pathFor("tmp", id),
     cleanup() {
       if (cleaned) return;
       cleaned = true;
@@ -56,20 +57,44 @@ export function createRunState(repositoryRoot) {
 
 /* Operator-path result lifecycle — the ONLY place these states are named.
  *
- *   (running) ──no error──────▶ PASS
- *             ──Blocked error──▶ BLOCKED   (a prerequisite is missing, e.g. no browser)
- *             ──any other error▶ FAIL
+ *   (running) ──returned normally──▶ PASS
+ *             ──threw Blocked──────▶ BLOCKED   (a prerequisite is missing, e.g. no browser)
+ *             ──threw anything else▶ FAIL      (including `throw undefined` / `Promise.reject()`)
  *
- * All three are terminal; summary.json stores these exact strings. The run's exit
- * code is 1 if any path FAILED, else 2 if any was BLOCKED, else 0. */
+ * "Threw" is tracked separately from the thrown value, so a falsy throw can never PASS.
+ * All three are terminal; summary.json stores these exact strings. A FAIL also records a
+ * failure_kind (see failureKindFor). The run's exit code is 1 if any path FAILED, else 2
+ * if any was BLOCKED, else 0. */
 export const PATH_STATUS = Object.freeze({ PASS: "PASS", FAIL: "FAIL", BLOCKED: "BLOCKED" });
 
 export class Blocked extends Error {}
 
-/** The single transition out of "running": no error is PASS. */
-export function pathStatusFor(error) {
-  if (error === undefined || error === null) return PATH_STATUS.PASS;
+/** A child process that did not exit on its own: runner TIMEOUT or an external SIGNAL.
+ *  Never mapped to an exit code, so it cannot satisfy an expected exit such as HOLD's 1. */
+export class ChildTerminated extends Error {
+  constructor(kind, message) {
+    super(message);
+    if (kind !== "TIMEOUT" && kind !== "SIGNAL") throw new Error(`unknown child termination kind ${kind}`);
+    this.kind = kind;
+  }
+}
+
+/** The single transition out of "running". `threw` must be a boolean. */
+export function pathStatusFor(threw, error) {
+  if (typeof threw !== "boolean") throw new TypeError("pathStatusFor(threw, error): threw must be a boolean");
+  if (!threw) {
+    if (error !== undefined && error !== null) throw new Error("pathStatusFor: an error value without a throw is an illegal state");
+    return PATH_STATUS.PASS;
+  }
   return error instanceof Blocked ? PATH_STATUS.BLOCKED : PATH_STATUS.FAIL;
+}
+
+/** Why a FAIL failed: TIMEOUT | SIGNAL (child terminated), CHECK (an assertion), ERROR (anything else). */
+export function failureKindFor(threw, error, isCheck = () => false) {
+  if (pathStatusFor(threw, error) !== PATH_STATUS.FAIL) return null;
+  if (error instanceof ChildTerminated) return error.kind;
+  if (isCheck(error)) return "CHECK";
+  return "ERROR";
 }
 
 /** Count results per status; an unknown status is an illegal state and throws. */

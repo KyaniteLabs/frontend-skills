@@ -70,8 +70,8 @@ on text. Let containers grow with their content.
   readability barrier.
 - **Generous leading** (≥1.5 body) and clear paragraph spacing.
 - **Adequate body size** — `1rem` (16px) minimum for body; many designs read better
-  at `1.125rem`. The OMC rule of thumb: never put human-readable text below 10px,
-  and that floor is for incidental labels, not body copy.
+  at `1.125rem`. Practical legibility floor: never set human-readable text below 10px,
+  and reserve sub-12px only for non-critical incidental stamps, not body or UI labels.
 - A "dyslexia font" is not required and evidence is mixed; a clean, high-x-height
   sans with good spacing helps more. Don't override the user's font if they've set one.
 - Avoid ALL-CAPS for long runs — it removes word-shape cues and slows reading. Caps
@@ -81,18 +81,10 @@ on text. Let containers grow with their content.
 
 ## Motion (WCAG 2.3.3 / prefers-reduced-motion)
 
-If text animates (typing effects, scroll-reveal, marquee, variable-font animation),
-respect the user's OS setting:
-
-```css
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important;
-    transition-duration: .01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-```
+If text animates (typing effects, scroll-reveal, marquee, variable-font animation), gate
+movement behind `@media (prefers-reduced-motion: no-preference)` or replace with subtle
+opacity fades per `micro-motion` (avoid global `* { transition-duration: .01ms !important }`
+kill switches as a default because they break legitimate non-vestibular state feedback).
 
 Avoid auto-scrolling/looping text (carousels, marquees) — it fails 2.2.2 (pause,
 stop, hide) unless the user can stop it.

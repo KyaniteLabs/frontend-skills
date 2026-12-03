@@ -1,16 +1,26 @@
 # TasteCheck
 
-A frontend direction-and-verification toolkit for coding agents: interview for a design system, improve/deslop an existing UI, then judge the real rendered result with evidence and a fail-closed SHIP/HOLD gate. It is not an autonomous designer or proof that a UI has good taste.
+A frontend direction-and-verification toolkit for coding agents. It interviews for a design system, improves or deslops an existing UI, then judges the real rendered result with evidence and a fail-closed SHIP/HOLD gate. It is not an autonomous designer, and a SHIP is not proof that a UI has good taste.
 
-## Existing surfaces
+## Who it is for
 
-- Verified inventory: 20 Markdown skills, 20 canonical slash commands plus one alias, and eight gallery systems. Skills cover direction, foundations, component states, accessibility, copy and final verification.
-- A Node CLI for installation, audit, local taste profiles and calibration, plus a shell installer. Current CLI source/help exposes `audit`, despite README prose saying no published audit CLI; this document describes the checkout, not installed-registry parity.
-- CDP browser evidence driver, deterministic contract/release/evaluation machinery, gallery/landing and labeled regression corpora. The inspected driver declares 13 named probes with required/optional status, not merely a screenshot command.
-- Gate-integrity and visual-tell corpora, not independent proof of design effectiveness. README reports 17 gate cases and a 36-page visual corpus with their limited scope; those measured rates were not rerun for these docs.
+Developers and coding agents that build web UI and want it to stop looking AI-generated, without shipping a page that only looks finished.
 
-Effectiveness remains BLOCKED. Historical/source-bound release PASS receipts do not transfer automatically to this docs head. Subjective gestalt/brand-fit judgment still needs a named basis and accountable review.
+## What ships
 
-## Docs proof
+- **Skills:** 20 Markdown skills with machine-readable contracts, covering direction, foundations, component states, accessibility, copy and final verification. Any agent that reads files can use them.
+- **Commands:** 20 Claude Code slash commands plus one alias. The front doors are `/designsystem`, `/deslop` and `/tastecheckpass`.
+- **CLI:** `tastecheck` (`install`, `uninstall`, `audit`, `profile`, `calibrate`), from a git checkout or the npm package `@kyanitelabs/tastecheck`. `audit` runs a named-probe browser harness and returns SHIP or HOLD with `evidence.json`, screenshots and a `report.html` contact sheet.
+- **Hermes plugin:** `plugins/tastecheck-hermes` brings the gate into the Hermes agent: audit tools, a completion gate that holds frontend tasks until a fresh SHIP, a signed verdict ledger, and the Desktop Taste Roll pane.
+- **Gallery:** eight browser-rendered design systems for one product story.
 
-CLI help, source inventory check and `tools/verify.mjs` passed; static landing rendered in Chromium. No real-home installation/uninstallation, profile reset, full cleanup-heavy suite, audit driver or effectiveness/model trial ran. No new ship verdict or operator acceptance is claimed. See [ARCHITECTURE.md](ARCHITECTURE.md), [README.md](README.md) and [verification notes](docs/VERIFICATION.md).
+## Principles
+
+- **Evidence or HOLD.** A check counts only if it ran and cites what it saw. A required check that fails, did not run or has no evidence is HOLD.
+- **Slop has two shapes.** The 2026 Slop & Craftsmanship Rubric v2 (in the `deslop-ui` skill) rejects generic AI tells and also over-simplified pages that strip out real craft and call it minimal.
+- **Judgment stays accountable.** Subjective rows need a named design basis and a reviewer; automation does not replace them.
+- **Claims stay inside the evidence.** The gate's error counts are measured on a small labeled corpus that mostly tests gate integrity. Whether TasteCheck makes interfaces better is not yet shown in a controlled comparison (effectiveness is BLOCKED).
+
+## Where to read more
+
+[README.md](README.md) for use and install, [ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit, [docs/VERIFICATION.md](docs/VERIFICATION.md) for what is verified and how.

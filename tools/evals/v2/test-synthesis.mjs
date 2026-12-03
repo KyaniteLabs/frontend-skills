@@ -34,7 +34,7 @@ import {
   verifyFrozenRegistryAtCloseout, reserveSynthesis, reservationSha256,
   verifyCommittedReservation, openUnmask
 } from "./lib/reservation.mjs";
-import { projectPublicClaim, ALLOWED_POSITIVE_CLAIM } from "./project-claim.mjs";
+import { projectPublicClaim, ALLOWED_POSITIVE_CLAIM, synthesisDigest } from "./project-claim.mjs";
 import { authorityPublicKey, signAuthorityReceipt } from "./lib/authority-signature.mjs";
 
 const repoRoot = new URL("../../../", import.meta.url).pathname;
@@ -1026,7 +1026,21 @@ const supportedSynthesis = {
   status: "supported", families: passScoring.families, hard_regressions: passScoring.hard_regressions,
   claim_allowed: true
 };
-const projected = projectPublicClaim(supportedSynthesis);
+const claimBinding = { run_id: primary.runId, synthesis_sha256: synthesisDigest(supportedSynthesis), protocol_sha256: "a".repeat(64) };
+const projected = projectPublicClaim(supportedSynthesis, claimBinding);
+// Sol P1-21: shape is not authority
+assert.throws(() => projectPublicClaim(supportedSynthesis), /binding/, "no committed binding, no claim");
+assert.throws(() => projectPublicClaim(supportedSynthesis, { ...claimBinding, synthesis_sha256: "b".repeat(64) }), /synthesis_sha256/, "a binding to a different synthesis is refused");
+assert.throws(() => projectPublicClaim(supportedSynthesis, { ...claimBinding, run_id: "other-run" }), /run_id/, "a binding to another run is refused");
+assert.throws(() => projectPublicClaim(supportedSynthesis, { ...claimBinding, protocol_sha256: "x" }), /protocol_sha256/, "the protocol digest is required");
+{
+  const noAllow = { ...supportedSynthesis, claim_allowed: false };
+  assert.throws(() => projectPublicClaim(noAllow, { ...claimBinding, synthesis_sha256: synthesisDigest(noAllow) }), /claim_allowed/, "claim_allowed must be true");
+  const regressed = { ...supportedSynthesis, hard_regressions: ["accessibility:scenario-1"] };
+  assert.throws(() => projectPublicClaim(regressed, { ...claimBinding, synthesis_sha256: synthesisDigest(regressed) }), /hard regression/, "a hard regression vetoes the claim");
+  const failedFamily = { ...supportedSynthesis, families: supportedSynthesis.families.map((f, i) => (i === 0 ? { ...f, passed: false } : f)) };
+  assert.throws(() => projectPublicClaim(failedFamily, { ...claimBinding, synthesis_sha256: synthesisDigest(failedFamily) }), /families/, "every family must pass");
+}
 assert.equal(projected.claim, ALLOWED_POSITIVE_CLAIM, "allowed positive claim exact copy");
 assert.equal(projected.status, "supported", "claim status matches");
 

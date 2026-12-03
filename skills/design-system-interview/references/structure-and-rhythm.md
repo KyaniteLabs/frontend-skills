@@ -20,30 +20,32 @@ Ask these alongside the visual ones; land each on a committed answer in the spec
    asymmetric/offset (dynamic, editorial)?" Default to *committing to one*; reflexive
    centered is a tell. → records `composition: asymmetric|centered, with <focal logic>`.
 2. **Spatial motif — what organizes the layout?** Is there a structural idea from the
-   references — a grid, a tessellation/bento, columns, a diagonal, overlap/collage? "Your
-   references had basalt + Voronoi → cells as layout, not wallpaper." → records the motif.
-3. **Rhythm — metronomic or syncopated?** "Should sections feel even and regular, or
-   varied — different widths, densities, treatments?" Syncopation (varied section
-   treatments) is the antidote to the template stack. → records `rhythm` + how sections vary.
-4. **Density — spacious or dense?** (also a visual question, but it's structural too).
+   references — an exposed modular grid, ruled ledger rows, tactile recessed instrument bays,
+   columnar seams, or overlapping editorial plates? "Your references had studio hardware →
+   recessed telemetry bays and knurled control rails, not flat marketing cards." → records the motif.
+3. **Rhythm — metronomic, syncopated, or zone-tiered?** "Should sections feel even and regular,
+   varied by content pressure, or zone-tiered (spacious framing + dense calibrated control
+   bays)?" → records `rhythm` + how zones vary.
+4. **Density & material depth — spacious, balanced, dense, or zone-tiered?** Commit the
+   elevation regime (`flat-hairline`, `layered-shadow`, `tactile-recessed`, or
+   `architectural-ruled`) so downstream skills never flatten rich pro-tools.
 5. **The ONE structural signature.** "What's the single memorable structural move —
-   oversized index numerals, an exposed grid, a tessellated showcase, a split hero?"
-   Designed pages have one; slop has none. → records the signature.
-6. **Section inventory — what sections, in what order?** Don't default to the SaaS stack.
-   Decide which sections the *content* needs and how they're treated, varied deliberately.
+   oversized index numerals, an exposed 12-col grid, a calibrated vernier control well, or
+   a ruled timeline?" Designed pages have one; slop has none. → records the signature.
+6. **Section inventory — what sections, in what order?** Don't default to the SaaS stack or
+   a generic 3-box bento. Decide which sections the *content* needs and how they're treated.
 
 ## Recording it in DESIGN-SYSTEM.md
 Add a **Structure** block to the committed spec, e.g.:
 ```
 ## Structure & rhythm
-- Composition: asymmetric; focal point upper-left, content left-anchored.
-- Spatial motif: Voronoi/basalt cells used as the showcase layout (irregular bento).
-- Rhythm: syncopated — hero (full-bleed), problem (split), interview (transcript),
-  skills (tessellated bento), install (band). No two sections share a treatment.
-- Density: spacious in hero, dense in the bento.
-- Signature: oversized corroded index numerals + iridescent cell edges.
-- Section order: hero → problem(2 slops) → interview transcript → skills bento → install.
-  (NOT the generic hero→3-step→card-grid skeleton.)
+- Composition: asymmetric split header + two-column ruled index ledger.
+- Spatial motif: architectural column rules and oversized index numerals (not a bento grid).
+- Rhythm: zone-tiered — generous chapter openings paired with dense, scannable specimen rows.
+- Density & elevation: zone-tiered · architectural-ruled (or tactile-recessed for instruments).
+- Signature: oversized index numerals + hairline specification ledger.
+- Section order: split hero → evidence comparison → specimen ledger → live controls → install.
+  (NOT the generic hero→3-step→equal-cards skeleton or reflexive 2026 dark bento.)
 ```
 
 ## The rule

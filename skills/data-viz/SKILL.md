@@ -8,9 +8,9 @@ description: >-
 
 # Data Viz (honest, web-native, Tufte)
 
-Make web-native charts with honest marks: tokenized, responsive, accessible. Reuse
-type, spacing, surface, color tokens; one accent adds craft but never competes with data.
-Use Tufte tooling when present.
+Make web-native charts and precision instruments with honest marks: tokenized, responsive,
+accessible. Reuse type, spacing, surface, and color tokens; one accent adds craft without
+competing with data.
 
 ## Decision order
 
@@ -47,6 +47,7 @@ imply continuity with a continuous area.
 | Group distribution | quartile/box or strip | bar-of-averages |
 | Two variables | scatter with **range frame** | bordered box + gridlines |
 | Table-row trend | inline **sparklines** | separate chart page |
+| Calibrated instrument / control | **vernier scale** + tabular telemetry | uncalibrated decorative ticks |
 | Geographic/multivariate | map / Minard-style layered | rainbow choropleth |
 
 **Default-challenge rule:** justify an unprompted pie, 3-color bar, or spaghetti line, or use
@@ -105,12 +106,12 @@ rendered evidence.
 ## How to deliver
 
 State genre/rationale, material lie factor, parity, caption, contrast, and theming evidence.
-Use specialist Tufte tooling only when available.
 
 ## Provenance
 
-This is an independent web-and-accessibility synthesis of Tufte principles; use
-specialist assessment/rendering tools when available.
+Independent web-and-accessibility synthesis of Edward Tufte's *The Visual Display of
+Quantitative Information* (VDQI) principles, extended for live web telemetry and
+calibrated instrumentation.
 
 <!-- contract:v1:start -->
 ## Contract (generated)
