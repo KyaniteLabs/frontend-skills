@@ -1,0 +1,84 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v2.0.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish-npm:
+    name: Publish @kyanitelabs/tastecheck to npm (OIDC)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Resolve target ref
+        id: target
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-$REF_NAME}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Target tag must match vX.Y.Z, got: $TAG"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout tagged commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/${{ steps.target.outputs.tag }}
+
+      - name: Set up Node.js 24 (npm >= 11.5 for OIDC Trusted Publishing)
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Verify package.json version matches tag & not already published
+        env:
+          EXPECTED_VERSION: ${{ steps.target.outputs.version }}
+        run: |
+          set -euo pipefail
+          PKG_NAME="$(node -p "require('./package.json').name")"
+          PKG_VER="$(node -p "require('./package.json').version")"
+          echo "Package: $PKG_NAME@$PKG_VER (expected $EXPECTED_VERSION)"
+          if [[ "$PKG_NAME" != "@kyanitelabs/tastecheck" ]]; then
+            echo "::error::Unexpected package name: $PKG_NAME"
+            exit 1
+          fi
+          if [[ "$PKG_VER" != "$EXPECTED_VERSION" ]]; then
+            echo "::error::package.json version ($PKG_VER) does not match tag ($EXPECTED_VERSION)"
+            exit 1
+          fi
+          if npm view "${PKG_NAME}@${PKG_VER}" version >/dev/null 2>&1; then
+            echo "Already published: ${PKG_NAME}@${PKG_VER} — exiting cleanly (idempotent)."
+            echo "already_published=true" >> "$GITHUB_ENV"
+          else
+            echo "already_published=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Verify npm package surface
+        if: env.already_published != 'true'
+        run: npm pack --dry-run
+
+      - name: Publish to npm via OIDC Trusted Publishing
+        if: env.already_published != 'true'
+        run: npm publish --access public --provenance
