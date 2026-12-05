@@ -6,7 +6,7 @@
     "bin/profile.mjs": "94b9dea57063db102d20d81b21cc98542cbbc6f2e9f061becc7e89cad7e4457b",
     "tools/lib/main-entry.mjs": "03ead1cb7eb88b8855efb290555f76e18d681688fa91fb1421dccce7d5a72c28",
     "package.json": "650139b6a5e4f5f1e27d9ca8eec6913c2db889ecde505dc367f0ed7b1e955a7b",
-    "skills/tastecheck-pass/assets/cdp-qa.mjs": "f1f4481125b2cc5d0c2fcebdb7e36ef87304a6fdaced64350afbf8a260592c0f",
+    "skills/tastecheck-pass/assets/cdp-qa.mjs": "27bae286e45b1d570af81d87f7acf9fa91228f0dd3320d379de02dd8a482824e",
     "skills/tastecheck-pass/assets/request-guard.mjs": "5f3d1ead372be7da6a43af3b7858dc1f1407acfd5945c892af02045201347f15",
     "skills/tastecheck-pass/assets/egress-proxy.mjs": "44a29162697396262d26637b756c03404d18d2db116b74fa514b24d99263e968",
     "skills/tastecheck-pass/assets/gate-audit.js": "1dca5b23d19766f9db920e3e0e0d0b176fff73d422c8fd9bdb4894817c9e5363",

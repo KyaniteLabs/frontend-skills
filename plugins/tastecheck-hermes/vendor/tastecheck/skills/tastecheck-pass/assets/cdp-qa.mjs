@@ -1441,7 +1441,13 @@ async function main() {
       const unchecked = innerHosts.filter((sel) => { const id = innerStops.find((s) => s.sel === sel).id; return rings[id] !== "seen" && rings[id] !== "missing"; });
       const ringless = innerHosts.filter((sel) => rings[innerStops.find((s) => s.sel === sel).id] === "missing").map((sel) => `${sel} (its inner stops draw no ring)`);
       const noRing = [...new Set([...hits.filter((s) => !s.indicator && !s.proxy && !innerIds.has(s.id)).map((s) => s.sel), ...ringless])];
-      const trap = maxRun >= 4 || (pre.n >= 6 && hits.length >= pre.n && reached < pre.n / 2);
+      /* Budget spent without focus ever leaving the page means Tab is cycling somewhere. A walk that
+         can leave reaches the document again within n + 5 + inner stops, at any page size, and even
+         when every page focusable was touched once on the way: a cage may let focus land and pull it
+         back. (The old rule kept a size gate and an older run-length rule; a control cycling among
+         distinct inner stops defeated both.) */
+      const budgetSpent = !endedNaturally && steps.length < TAB_CAP;
+      const trap = budgetSpent || maxRun >= 4 || (pre.n >= 6 && hits.length >= pre.n && reached < pre.n / 2);
       const order = hits.slice(0, 6).map((s) => s.sel + (s.inner ? ` ${s.inner.label}` : "")).join(" → ");
       const capNote = !endedNaturally && steps.length >= TAB_CAP ? `; Tab cap ${TAB_CAP} reached before focus left the page (coverage partial)` : "";
       const innerNote = innerStops.length ? ` (${innerStops.length} of them inside ${trunc(innerHosts.join(", "), 80)}, controls the page script cannot see)` : "";
