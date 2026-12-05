@@ -28,9 +28,11 @@
   <p>Three seconds of a colour test pattern. Nothing else happens.</p>
 </main>
 <script>
-  // The bug: an "auto-resume" handler that will not let the player lose focus.
+  // The bug: an "auto-resume" handler that will not let the player lose focus. It refocuses in the
+  // same task, not on a timer: a timed refocus races the next Tab press, so the page would trap
+  // on one machine and let the walk leave on another.
   const v = document.querySelector("video");
-  v.addEventListener("blur", () => setTimeout(() => v.focus(), 0));
+  v.addEventListener("blur", () => v.focus());
 </script>
 </body>
 </html>
