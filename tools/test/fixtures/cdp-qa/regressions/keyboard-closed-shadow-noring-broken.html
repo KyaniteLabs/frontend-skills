@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyboard closed shadow no ring broken</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fbfaf7; --ink: #1d1b16; --accent: #0b5a4a; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14130f; --ink: #f1eee6; --accent: #7fd8c3; } }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.5 Georgia, serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { font-size: 2rem; margin: 0 0 1rem; }
+  h2 { font-size: 1.3rem; margin: 1.5rem 0 0.5rem; }
+  a { color: var(--accent); }
+  a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  nav a { display: inline-block; min-height: 44px; min-width: 44px; padding: 0.6rem 0.75rem; }
+  p a { display: inline-block; padding: 0.65rem 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Field notes</h1>
+  <p>A rating widget renders its buttons in a closed shadow tree and removes their focus ring.</p>
+  <rating-picker aria-label="Rating"></rating-picker>
+  <p><a href="#details">Jump to details</a></p>
+  <nav aria-label="Sections"><a href="#details">Details</a> <a href="#more">More</a></nav>
+  <h2 id="details">Details</h2>
+  <p>The page script cannot see which button inside the widget has focus.</p>
+  <h2 id="more">More</h2>
+  <p><a href="#top">Back to top</a></p>
+</main>
+<script>
+  class RatingPicker extends HTMLElement {
+    constructor() {
+      super();
+      const root = this.attachShadow({ mode: "closed" });
+      root.innerHTML = '<style>button{min-height:44px;min-width:44px;margin-right:12px;font:inherit;color:#0b5a4a;background:#fbfaf7;border:2px solid #0b5a4a;border-radius:4px}button:focus,button:focus-visible{outline:none}</style>' +
+        '<button type="button">One</button><button type="button">Two</button><button type="button">Three</button>';
+    }
+  }
+  customElements.define("rating-picker", RatingPicker);
+</script>
+</body>
+</html>

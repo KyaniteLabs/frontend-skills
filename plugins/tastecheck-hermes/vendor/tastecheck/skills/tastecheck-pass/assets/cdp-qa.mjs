@@ -524,7 +524,7 @@ function helpers() {
     }
     return a;
   }
-  const FOCUSABLE = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[tabindex],[contenteditable=""],[contenteditable="true"]';
+  const FOCUSABLE = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[tabindex],[contenteditable=""],[contenteditable="true"],video[controls],audio[controls],iframe';
   const INTERACTIVE = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[role="checkbox"],[role="switch"],[role="radio"],[onclick],[tabindex]:not([tabindex="-1"])';
   const disabled = (el) => el.matches(":disabled") || el.getAttribute("aria-disabled") === "true";
   return { px, rgba, cs, parent, all, sel, rectOf, visible, ratio, over, overA, canvasColor, lum, deepActive, FOCUSABLE, INTERACTIVE, disabled };
@@ -661,6 +661,7 @@ function pageKeyboardPre(H) {
   const { all, cs, visible, FOCUSABLE, disabled } = H;
   const sig = (el) => { const s = cs(el); return [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow, s.borderTopColor, s.backgroundColor, s.color, s.textDecorationLine, s.transform].join("|"); };
   window.__tcBase = new WeakMap();
+  window.__tcCounted = new WeakSet();
   window.__tcIds = new WeakMap();
   window.__tcN = 0;
   let n = 0, posTab = 0;
@@ -671,6 +672,7 @@ function pageKeyboardPre(H) {
     if (!visible(el)) continue;
     if (ti !== null && parseInt(ti, 10) > 0) posTab++;
     n++;
+    window.__tcCounted.add(el);
     window.__tcBase.set(el, sig(el));
   }
   window.__tcSig = sig;
@@ -684,7 +686,7 @@ function pageKeyboardStep(H) {
   const el = deepActive();
   if (!el || el === document.body || el === document.documentElement) return { body: true };
   let id = window.__tcIds.get(el);
-  if (!id) { id = ++window.__tcN; window.__tcIds.set(el, id); }
+  if (!id) { id = ++window.__tcN; window.__tcIds.set(el, id); (window.__tcEls = window.__tcEls || new Map()).set(id, el); }
   const s = cs(el), r = rectOf(el);
   const proxy = r.width < 2 || r.height < 2 || parseFloat(s.opacity) === 0; // visually-hidden native control: styling lives on a sibling
   const outline = s.outlineStyle !== "none" && px(s.outlineWidth) > 0 && rgba(s.outlineColor)[3] > 0;
@@ -692,6 +694,23 @@ function pageKeyboardStep(H) {
   const changed = base !== undefined && base !== window.__tcSig(el);
   const shadow = s.boxShadow !== "none" && (!base || !base.includes(s.boxShadow));
   return { id, sel: sel(el), indicator: outline || shadow || changed, proxy };
+}
+
+function pageHostPrepare(H, id) {
+  // bring a host of native-control stops into view and focus it, so its focus ring can be judged in pixels
+  const el = window.__tcEls && window.__tcEls.get(id);
+  if (!el) return false;
+  el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+  el.focus({ preventScroll: true });
+  return true;
+}
+
+function pageHostRect(H, id) {
+  const el = window.__tcEls && window.__tcEls.get(id);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  const x = Math.max(0, r.left), y = Math.max(0, r.top);
+  return { x, y, width: Math.max(1, Math.min(r.width, window.innerWidth - x, 800)), height: Math.max(1, Math.min(r.height, window.innerHeight - y, 600)) };
 }
 
 function pageResources(H) {
@@ -1347,33 +1366,101 @@ async function main() {
     await run("keyboard", async () => {
       const pre = await evaluate(page(pageKeyboardPre));
       if (pre.n === 0) return { status: "n/a", evidence: "no focusable elements on the page" };
-      const max = Math.min(pre.n + 5, TAB_CAP);
+      /* A native control (video, audio, date pickers…) and any closed shadow component keeps
+         several Tab stops inside a shadow tree the page cannot read: document.activeElement
+         stays the host for all of them. The accessibility tree still names the node that really
+         has focus, so a run on one host is only asked about when the host repeats — never on
+         pages where focus moves normally. If the tree cannot be read, the host id stands and a
+         long run still reads as a trap (fail closed). */
+      let axOn = false;
+      const innerStop = async () => {
+        try {
+          if (!axOn) { await send("Accessibility.enable"); axOn = true; }
+          const { nodes } = await send("Accessibility.getFullAXTree");
+          /* pre-order traversal: among the nodes marked focused the last one is the deepest, i.e. the
+             node that really has focus (its focused ancestors, up to the RootWebArea, come first) */
+          const focused = (nodes || []).filter((nd) => Array.isArray(nd.properties) && nd.properties.some((p) => p.name === "focused" && p.value && p.value.value === true)).pop();
+          if (!focused || focused.role && focused.role.value === "RootWebArea") return null;
+          const role = focused.role && focused.role.value ? focused.role.value : "control";
+          const name = focused.name && focused.name.value ? ` "${trunc(focused.name.value, 40)}"` : "";
+          return { key: `${role}/${focused.backendDOMNodeId}`, label: `(${role}${name})` };
+        } catch { return null; }
+      };
       const steps = [];
       let endedNaturally = false;
-      for (let i = 0; i < max; i++) {
+      const innerKeys = () => new Set(steps.filter((s) => s.inner).map((s) => s.inner.key)).size;
+      for (let i = 0; i < Math.min(pre.n + 5 + innerKeys(), TAB_CAP); i++) { // every distinct stop inside a native control grants one more press
         await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
         await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
         const st = await evaluate(page(pageKeyboardStep));
+        const prev = steps[steps.length - 1];
+        if (!st.body && prev && !prev.body && prev.id === st.id) st.inner = await innerStop();
         steps.push(st);
         if (st.body && i > 0) { endedNaturally = true; break; } // focus left the document: natural end of the tab cycle
       }
-      await evaluate("(document.activeElement && document.activeElement.blur && document.activeElement.blur(), window.scrollTo(0, 0), true)").catch(() => {});
+      if (axOn) await send("Accessibility.disable").catch(() => {});
       const hits = steps.filter((s) => !s.body);
-      const ids = new Set(hits.map((s) => s.id));
+      /* The focus ring of a stop inside a native control is drawn in the control's own shadow
+         tree, out of reach of computed style, so the host's own style never changes. Judge it in
+         pixels instead: the host is captured focused, then blurred twice. Two different blurred
+         frames mean the host animates (a playing video) and a ring cannot be told from motion;
+         the same frame focused and blurred means no ring is drawn at all. */
+      const rings = {};
+      const clipShot = async (r) => (await send("Page.captureScreenshot", { format: "png", clip: { ...r, scale: 1 } })).data;
+      for (const id of new Set(hits.filter((s) => s.inner).map((s) => s.id))) {
+        try {
+          if (!(await evaluate(page(pageHostPrepare, id)))) continue;
+          await sleep(400);
+          // host.focus() lands on the host itself, where no control draws a ring yet: one Tab moves to its first inner stop
+          await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+          await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+          if (!(await evaluate(page((H, id) => document.activeElement === (window.__tcEls && window.__tcEls.get(id)), id)))) { rings[id] = "left"; continue; }
+          await sleep(500);
+          const r = await evaluate(page(pageHostRect, id));
+          if (!r) continue;
+          const focused = await clipShot(r);
+          await evaluate("(document.activeElement && document.activeElement.blur && document.activeElement.blur(), true)").catch(() => {});
+          await sleep(1500); // native controls fade out after focus leaves them: let the fade finish (settle() returns early)
+          const a = await clipShot(r);
+          await sleep(500);
+          const b = await clipShot(r);
+          rings[id] = a !== b ? "animates" : focused !== a ? "seen" : "missing";
+        } catch { rings[id] = "unreadable"; }
+      }
+      await evaluate("(document.activeElement && document.activeElement.blur && document.activeElement.blur(), window.scrollTo(0, 0), true)").catch(() => {});
+      const ids = new Set(hits.map((s) => s.id)); // page-level elements reached (a native control is one of them)
+      const innerIds = new Set(hits.filter((s) => s.inner).map((s) => s.id));
+      // an element whose Tab stops live in a closed shadow tree is not in the page-level focusable count
+      const known = await evaluate(page((H, list) => list.filter((id) => { const el = window.__tcEls && window.__tcEls.get(id); return el && window.__tcCounted && window.__tcCounted.has(el); }), [...ids])).catch(() => [...ids]);
+      const reached = known.length, extra = ids.size - reached;
+      const stop = (s) => (s.inner ? `${s.id}:${s.inner.key}` : String(s.id)); // one key per real Tab stop
       let run1 = 1, maxRun = 1;
-      for (let i = 1; i < hits.length; i++) { run1 = hits[i].id === hits[i - 1].id ? run1 + 1 : 1; maxRun = Math.max(maxRun, run1); }
-      const noRing = [...new Map(hits.filter((s) => !s.indicator && !s.proxy).map((s) => [s.id, s.sel])).values()];
-      const trap = maxRun >= 4 || (pre.n >= 6 && hits.length >= pre.n && ids.size < pre.n / 2);
-      const order = hits.slice(0, 6).map((s) => s.sel).join(" → ");
+      for (let i = 1; i < hits.length; i++) { run1 = stop(hits[i]) === stop(hits[i - 1]) ? run1 + 1 : 1; maxRun = Math.max(maxRun, run1); }
+      const innerStops = hits.filter((s) => s.inner);
+      const innerHosts = [...new Set(innerStops.map((s) => s.sel))];
+      const unchecked = innerHosts.filter((sel) => { const id = innerStops.find((s) => s.sel === sel).id; return rings[id] !== "seen" && rings[id] !== "missing"; });
+      const ringless = innerHosts.filter((sel) => rings[innerStops.find((s) => s.sel === sel).id] === "missing").map((sel) => `${sel} (its inner stops draw no ring)`);
+      const noRing = [...new Set([...hits.filter((s) => !s.indicator && !s.proxy && !innerIds.has(s.id)).map((s) => s.sel), ...ringless])];
+      /* Budget spent without focus ever leaving the page means Tab is cycling somewhere. A walk that
+         can leave reaches the document again within n + 5 + inner stops, at any page size, and even
+         when every page focusable was touched once on the way: a cage may let focus land and pull it
+         back. (The old rule kept a size gate and an older run-length rule; a control cycling among
+         distinct inner stops defeated both.) */
+      const budgetSpent = !endedNaturally && steps.length < TAB_CAP;
+      const trap = budgetSpent || maxRun >= 4 || (pre.n >= 6 && hits.length >= pre.n && reached < pre.n / 2);
+      const order = hits.slice(0, 6).map((s) => s.sel + (s.inner ? ` ${s.inner.label}` : "")).join(" → ");
       const capNote = !endedNaturally && steps.length >= TAB_CAP ? `; Tab cap ${TAB_CAP} reached before focus left the page (coverage partial)` : "";
-      const stats = `${ids.size}/${pre.n} focusables reached in ${steps.length} Tab presses${capNote}; order: ${trunc(order, 100)}`;
-      if (trap) return { status: "fail", evidence: `keyboard trap: focus stuck/cycling in ${ids.size} of ${pre.n} focusables (${stats})` };
+      const innerNote = innerStops.length ? ` (${innerStops.length} of them inside ${trunc(innerHosts.join(", "), 80)}, controls the page script cannot see)` : "";
+      const extraNote = extra > 0 ? ` (+${extra} element${extra > 1 ? "s" : ""} whose Tab stops live in a tree the page cannot see)` : "";
+      const stats = `${reached}/${pre.n} focusables reached${extraNote} in ${steps.length} Tab presses${innerNote}${capNote}; order: ${trunc(order, 100)}`;
+      if (trap) return { status: "fail", evidence: `keyboard trap: focus stuck/cycling in ${reached} of ${pre.n} focusables (${stats})` };
       if (hits.length === 0) return { status: "fail", evidence: `Tab never moved focus to any of ${pre.n} focusable elements` };
       if (noRing.length) return { status: "fail", evidence: `no visible focus indicator on ${noRing.length}: ${noRing.slice(0, 3).join(", ")} (${stats})` };
       const warns = [];
       if (pre.posTab) warns.push(`${pre.posTab} element(s) with tabindex>0 override natural order`);
+      if (unchecked.length) warns.push(`focus ring on the stops inside ${trunc(unchecked.join(", "), 80)} not pixel-checked (host animates or could not be captured)`);
       if (capNote) warns.push(`Tab cap ${TAB_CAP} reached`);
-      if (pre.n - ids.size > 2) warns.push(`${pre.n - ids.size} focusable(s) not reached by Tab (cross-origin iframe or hidden?)`);
+      if (pre.n - reached > 2) warns.push(`${pre.n - reached} focusable(s) not reached by Tab (cross-origin iframe or hidden?)`);
       if (warns.length) return { status: "warn", evidence: `${warns.join("; ")} (${stats})` };
       return { status: "pass", evidence: stats };
     });
