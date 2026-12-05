@@ -146,6 +146,25 @@ check(/component-level/.test(ev("dark-component-broken.html", "themeVariants")),
     check(panel.ev && panel.code === 0 && panel.ev.verdict === "SHIP" && panel.ev.probes.axisTicks.status === "n/a", `axis-ticks-panel-ok.html SHIPs with axisTicks n/a (exit ${panel.code}; ${panel.ev ? panel.ev.probes.axisTicks.status + ": " + panel.ev.probes.axisTicks.evidence : panel.stderr.slice(0, 160)})`);
   }
 
+  // keyboard vs native controls: Tab stops inside a <video controls> shadow tree are walked and counted, not read as one repeated stop
+  {
+    const player = await run(fx("native-player-ok.html"));
+    const k = player.ev && player.ev.probes.keyboard;
+    check(player.ev && player.code === 0 && player.ev.verdict === "SHIP", `native-player-ok.html SHIPs (exit ${player.code}; ${player.ev ? player.ev.holdReasons.join(", ") : player.stderr.slice(0, 160)})`);
+    check(k && k.status === "pass", `native-player-ok.html: keyboard passes, not a trap — ${k ? String(k.evidence).slice(0, 200) : "missing"}`);
+    check(k && /4\/4 focusables reached in 9 Tab presses \(4 of them inside main > video/.test(String(k.evidence)), `native-player-ok.html: evidence counts the 4 stops inside the player — ${k ? String(k.evidence).slice(0, 200) : "missing"}`);
+  }
+  for (const [name, re] of [
+    ["keyboard-trap-broken.html", /keyboard trap: focus stuck\/cycling in 3 of 7 focusables/],
+    ["keyboard-trap-native-broken.html", /keyboard trap: focus stuck\/cycling in 1 of 4 focusables .*inside main > video/],
+    ["keyboard-closed-shadow-noring-broken.html", /no visible focus indicator on 1: main > rating-picker \(its inner stops draw no ring\) \(4\/4 focusables reached \(\+1 element/],
+  ]) {
+    const r = await run(fx(name));
+    const k = r.ev && r.ev.probes.keyboard;
+    check(r.ev && r.code === 1 && r.ev.verdict === "HOLD" && r.ev.holdReasons.join() === "keyboard failed", `${name} HOLDs on the keyboard probe alone (exit ${r.code}; ${r.ev ? r.ev.holdReasons.join(", ") : r.stderr.slice(0, 160)})`);
+    check(k && k.status === "fail" && re.test(String(k.evidence)), `${name}: keyboard fails as expected — ${k ? String(k.evidence).slice(0, 220) : "missing"}`);
+  }
+
   for (const o of outs) rmSync(o, { recursive: true, force: true });
 if (failed) { console.error(`${failed} check(s) failed`); process.exit(1); }
 console.log("cdp-qa regression pairs passed");

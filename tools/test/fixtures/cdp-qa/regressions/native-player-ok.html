@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Native player ok</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fbfaf7; --ink: #1d1b16; --accent: #0b5a4a; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14130f; --ink: #f1eee6; --accent: #7fd8c3; } }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.5 Georgia, serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { font-size: 2rem; margin: 0 0 1rem; }
+  h2 { font-size: 1.3rem; margin: 1.5rem 0 0.5rem; }
+  video { display: block; width: 100%; max-width: 36rem; background: #000; border-radius: 6px; }
+  a { color: var(--accent); }
+  a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  nav a { display: inline-block; min-height: 44px; min-width: 44px; padding: 0.6rem 0.75rem; }
+  p a { display: inline-block; padding: 0.65rem 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Field recording</h1>
+  <p>The only media on this page is the browser's own <code>&lt;video controls&gt;</code> player, loaded and ready to play.</p>
+  <video controls preload="auto" src="native-player-ok.webm" width="640" height="360" aria-label="Test pattern clip">
+  </video>
+  <p><a href="#transcript">Jump to transcript</a></p>
+  <h2 id="transcript">Transcript</h2>
+  <p>Three seconds of a colour test pattern. Nothing else happens.</p>
+  <nav aria-label="Sections"><a href="#transcript">Transcript</a> <a href="#colophon">Colophon</a></nav>
+  <h2 id="colophon">Colophon</h2>
+  <p>Clip generated with ffmpeg's test source.</p>
+</main>
+</body>
+</html>

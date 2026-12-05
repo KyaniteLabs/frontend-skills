@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyboard trap broken</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fbfaf7; --ink: #1d1b16; --accent: #0b5a4a; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14130f; --ink: #f1eee6; --accent: #7fd8c3; } }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.5 Georgia, serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { font-size: 2rem; margin: 0 0 1rem; }
+  h2 { font-size: 1.3rem; margin: 1.5rem 0 0.5rem; }
+  button { min-height: 44px; min-width: 44px; padding: 0 1rem; font: inherit; color: var(--accent); background: transparent; border: 2px solid var(--accent); border-radius: 4px; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  a { color: var(--accent); }
+  nav a { display: inline-block; min-height: 44px; min-width: 44px; padding: 0.6rem 0.75rem; }
+  p a { display: inline-block; padding: 0.65rem 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="top">Field notes</h1>
+  <p>A toolbar widget keeps Tab to itself: once focus enters it, it never leaves again.</p>
+  <div id="toolbar" role="toolbar" aria-label="Note tools" style="display:flex; gap:12px">
+    <button type="button">Bold</button>
+    <button type="button">Italic</button>
+    <button type="button">Link</button>
+  </div>
+  <p><a href="#details">Jump to details</a></p>
+  <nav aria-label="Sections"><a href="#details">Details</a> <a href="#more">More</a></nav>
+  <h2 id="details">Details</h2>
+  <p>These links are real, but a keyboard can never reach them.</p>
+  <h2 id="more">More</h2>
+  <p><a href="#top">Back to top</a></p>
+</main>
+<script>
+  // The bug: a focus trap written for a dialog and reused for a toolbar that never closes.
+  const toolbar = document.getElementById("toolbar");
+  toolbar.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    const items = [...toolbar.querySelectorAll("button")];
+    const at = items.indexOf(document.activeElement);
+    if (at === -1) return;
+    event.preventDefault();
+    items[(at + (event.shiftKey ? -1 : 1) + items.length) % items.length].focus();
+  });
+</script>
+</body>
+</html>
