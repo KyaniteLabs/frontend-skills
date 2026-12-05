@@ -158,11 +158,19 @@ check(/component-level/.test(ev("dark-component-broken.html", "themeVariants")),
     ["keyboard-trap-broken.html", /keyboard trap: focus stuck\/cycling in 3 of 7 focusables/],
     ["keyboard-trap-native-broken.html", /keyboard trap: focus stuck\/cycling in 1 of 4 focusables .*inside main > video/],
     ["keyboard-closed-shadow-noring-broken.html", /no visible focus indicator on 1: main > rating-picker \(its inner stops draw no ring\) \(4\/4 focusables reached \(\+1 element/],
+    // small pages: the size gate is gone, budget spent without focus leaving the page is a trap at any size
+    ["keyboard-trap-closed-shadow-small-broken.html", /keyboard trap: focus stuck\/cycling in \d of 2 focusables \(.*\d of them inside main > rating-picker/],
+    ["keyboard-trap-caged-video-small-broken.html", /keyboard trap: focus stuck\/cycling in \d of 2 focusables \(.*\d of them inside main > video/],
+    ["keyboard-trap-focusin-small-broken.html", /keyboard trap: focus stuck\/cycling in 1 of 2 focusables \(.*inside a#first/],
   ]) {
     const r = await run(fx(name));
     const k = r.ev && r.ev.probes.keyboard;
     check(r.ev && r.code === 1 && r.ev.verdict === "HOLD" && r.ev.holdReasons.join() === "keyboard failed", `${name} HOLDs on the keyboard probe alone (exit ${r.code}; ${r.ev ? r.ev.holdReasons.join(", ") : r.stderr.slice(0, 160)})`);
     check(k && k.status === "fail" && re.test(String(k.evidence)), `${name}: keyboard fails as expected — ${k ? String(k.evidence).slice(0, 220) : "missing"}`);
+  }
+  {
+    const single = await run(fx("keyboard-single-focusable-ok.html"));
+    check(single.ev && single.code === 0 && single.ev.verdict === "SHIP", `keyboard-single-focusable-ok.html SHIPs: one page focusable is not a trap (exit ${single.code}; ${single.ev ? single.ev.holdReasons.join(", ") : single.stderr.slice(0, 160)})`);
   }
 
   for (const o of outs) rmSync(o, { recursive: true, force: true });

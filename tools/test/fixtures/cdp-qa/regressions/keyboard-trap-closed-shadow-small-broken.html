@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyboard trap closed shadow small broken</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fbfaf7; --ink: #1d1b16; --accent: #0b5a4a; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14130f; --ink: #f1eee6; --accent: #7fd8c3; } }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.5 Georgia, serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { font-size: 2rem; margin: 0 0 1rem; }
+  h2 { font-size: 1.3rem; margin: 1.5rem 0 0.5rem; }
+  a { color: var(--accent); }
+  a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  p a { display: inline-block; padding: 0.65rem 0; min-height: 44px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Field notes</h1>
+  <p>A toolbar widget in a closed shadow tree keeps Tab to itself. Only two other page focusables.</p>
+  <rating-picker aria-label="Note tools"></rating-picker>
+  <p><a href="#details">Jump to details</a></p>
+  <h2 id="details">Details</h2>
+  <p><a href="#top">Back to top</a></p>
+</main>
+<script>
+  class RatingPicker extends HTMLElement {
+    constructor() {
+      super();
+      const root = this.attachShadow({ mode: "closed" });
+      // static literal markup for a test fixture: no untrusted input reaches this string
+      root.innerHTML = '<style>button{min-height:44px;min-width:44px;margin-right:12px;font:inherit;color:#0b5a4a;background:#fbfaf7;border:2px solid #0b5a4a;border-radius:4px}button:focus-visible{outline:3px solid #0b5cd0;outline-offset:2px}</style>' +
+        '<button type="button">Bold</button><button type="button">Italic</button><button type="button">Link</button>';
+      // the bug: a focus trap written for a dialog and reused for a toolbar that never closes
+      root.addEventListener("keydown", (event) => {
+        if (event.key !== "Tab") return;
+        const items = [...root.querySelectorAll("button")];
+        const at = items.indexOf(root.activeElement);
+        if (at === -1) return;
+        event.preventDefault();
+        items[(at + (event.shiftKey ? -1 : 1) + items.length) % items.length].focus();
+      });
+    }
+  }
+  customElements.define("rating-picker", RatingPicker);
+</script>
+</body>
+</html>
