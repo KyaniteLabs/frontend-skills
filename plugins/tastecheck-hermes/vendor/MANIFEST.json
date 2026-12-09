@@ -5,7 +5,7 @@
     "bin/tastecheck.mjs": "0d5c90f92dc7cb33b821cba1a43d3a701cb6032571cdd3caef488e9553ffdc5c",
     "bin/profile.mjs": "94b9dea57063db102d20d81b21cc98542cbbc6f2e9f061becc7e89cad7e4457b",
     "tools/lib/main-entry.mjs": "03ead1cb7eb88b8855efb290555f76e18d681688fa91fb1421dccce7d5a72c28",
-    "package.json": "650139b6a5e4f5f1e27d9ca8eec6913c2db889ecde505dc367f0ed7b1e955a7b",
+    "package.json": "eab151446dd36751484139eca9997be50dfa4365a302f53fdf12868e2fc217c1",
     "skills/tastecheck-pass/assets/cdp-qa.mjs": "7fdd75e3d858b999d52d654a40bcd285f5d56f7b775f5a93b0a60cff173b7671",
     "skills/tastecheck-pass/assets/request-guard.mjs": "5f3d1ead372be7da6a43af3b7858dc1f1407acfd5945c892af02045201347f15",
     "skills/tastecheck-pass/assets/egress-proxy.mjs": "44a29162697396262d26637b756c03404d18d2db116b74fa514b24d99263e968",
