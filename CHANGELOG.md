@@ -3,6 +3,13 @@
 All notable changes to the tastecheck skill pack. Format follows
 [Keep a Changelog](https://keepachangelog.com/); versions follow semver.
 
+## [Unreleased]
+
+### Fixed — Hermes plugin: stock install, long `TMPDIR`, workspace reads
+
+- **The stock installer installs the plugin again.** `hermes plugins install` no longer stops on the install scanner's `caution` verdict. The `files_allowed_roots` description names the refused locations without the `~/.ssh`-style literals (five `exfiltration` findings), and `/files/read` opens the file component by component beneath the workspace root with `O_NOFOLLOW` instead of re-reading the open descriptor's path under `/proc` (one `traversal` finding). That open is also stricter than before: no symlink is followed at any step, where the previous fallback compared the descriptor with a stat of the same path name, which follows symlinks.
+- **A parent `TMPDIR` of 51–60 characters no longer kills the browser.** The measured boundary is a child `TMPDIR` of 62 characters (Chrome aborts at 63 with `Socket path too long`), so the parent is used as-is only up to 50 characters and a longer one falls back to `/tmp`. Before, parents up to 60 characters passed the guard and failed.
+
 ## [2.0.1] - 2026-12-03
 
 ### Fixed

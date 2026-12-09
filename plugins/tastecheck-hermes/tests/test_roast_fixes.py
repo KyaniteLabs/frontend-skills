@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import types
 from pathlib import Path
@@ -198,6 +199,60 @@ print(json.dumps({{"version": "fake"}}))
     used = Path(marker.read_text())
     assert used.name.startswith("tc-")
     assert not used.exists(), "the child's TMPDIR must be removed after the run"
+
+
+# --- #62 QA: the TMPDIR guard must cover every parent length the browser can launch with --
+
+def test_tmp_limits_state_the_measured_socket_boundaries(plugin):
+    # Linux: measured with the vendored CLI (child TMPDIR 62 launches, 63 aborts).
+    assert plugin._tmp_limits("linux") == (62, 50)
+    # macOS has the shorter socket address: the same arithmetic, not a measurement.
+    assert plugin._tmp_limits("darwin") == (58, 46)
+    assert (plugin.CHILD_TMP_MAX, plugin._TMP_BASE_MAX) == plugin._tmp_limits(sys.platform)
+
+
+@pytest.mark.skipif(sys.platform == "darwin", reason="pins the Linux-measured limits")
+@pytest.mark.parametrize("parent_length", [8, 50, 51, 58, 60, 63, 80, 120])
+def test_long_tmpdir_is_shortened_to_measured_safe_base(plugin, monkeypatch, parent_length):
+    parent = "/" + "x" * (parent_length - 1)
+    assert len(parent) == parent_length
+    monkeypatch.setenv("TMPDIR", parent)
+    real_isdir = plugin.os.path.isdir
+    monkeypatch.setattr(plugin.os.path, "isdir",
+                        lambda path: True if path in {parent, "/tmp"} else real_isdir(path))
+
+    child_env = plugin._scrubbed_env()
+    expected = parent if parent_length <= plugin._TMP_BASE_MAX else "/tmp"
+    assert child_env["TMPDIR"] == expected
+    assert plugin.CHILD_TMP_MAX == 62
+    # "/tc-" + 8 random characters is what the per-run directory adds to its base.
+    assert len(expected) + 12 <= plugin.CHILD_TMP_MAX
+
+
+@pytest.mark.skipif(os.name == "nt" or sys.platform == "darwin", reason="pins the Linux-measured limits")
+@pytest.mark.parametrize("parent_length, expected_base", [(50, "parent"), (51, "/tmp")])
+def test_per_run_tmpdir_is_created_under_a_base_the_browser_can_launch_from(
+        plugin, fake_cli, monkeypatch, tmp_path, parent_length, expected_base):
+    parent = "/" + "x" * (parent_length - 1)
+    monkeypatch.setenv("TMPDIR", parent)
+    real_isdir = plugin.os.path.isdir
+    monkeypatch.setattr(plugin.os.path, "isdir",
+                        lambda path: True if path in {parent, "/tmp"} else real_isdir(path))
+    real_mkdtemp, requested = plugin.tempfile.mkdtemp, []
+
+    def record_then_create_somewhere_real(*args, **kwargs):
+        requested.append(kwargs.get("dir"))    # the base the plugin chose is what is under test
+        kwargs.pop("dir", None)                # the stand-in parent does not exist
+        return real_mkdtemp(*args, **kwargs)
+
+    monkeypatch.setattr(plugin.tempfile, "mkdtemp", record_then_create_somewhere_real)
+    marker = tmp_path / "child-tmpdir.txt"
+    fake_cli(f"open({str(marker)!r}, 'w').write(os.environ['TMPDIR']); print('1.0')")
+    res = plugin.run_tastecheck(["--version"])
+    assert res["ok"], res
+    assert requested[0] == (parent if expected_base == "parent" else "/tmp")
+    child = marker.read_text()
+    assert len(child) <= plugin.CHILD_TMP_MAX, child
 
 
 # --- confined server: data files only from the page's own directory -------------

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -72,6 +73,33 @@ def test_symlink_out_of_workspace_is_refused(api):
     os.symlink(secret, ws / "link.html")
     res = call(api, "read", ws, "link.html")
     assert res == {"ok": False, "error": "outside-workspace", "message": res["message"]}
+
+
+def test_symlink_inside_the_workspace_reads_its_real_target(api):
+    ws = _ws(api)
+    os.symlink(ws / "index.html", ws / "alias.html")
+    assert call(api, "read", ws, "alias.html")["text"] == "<h1>hi</h1>"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX-only endpoints")
+def test_read_refuses_a_directory_swapped_for_a_symlink_after_the_path_check(api, monkeypatch):
+    """The descriptor is opened component by component beneath the root with O_NOFOLLOW:
+    a directory replaced by a symlink after the path check fails the open (ELOOP, or
+    ENOTDIR for the directory component), so the file it now points to is never read."""
+    ws = _ws(api)
+    outside = api.HOME / "outside"
+    outside.mkdir()
+    (outside / "leak.html").write_text("private", encoding="utf-8")
+    shutil.rmtree(ws / "src")
+    os.symlink(outside, ws / "src")
+    real_confined = api._confined
+    # The path check ran while ``src`` was still a directory inside the workspace.
+    monkeypatch.setattr(api, "_confined",
+                        lambda root, rel: root / "src" / "leak.html" if rel == "src/leak.html"
+                        else real_confined(root, rel))
+    res = call(api, "read", ws, "src/leak.html")
+    assert res == {"ok": False, "error": "outside-workspace", "message": res["message"]}
+    assert call(api, "read", ws, "index.html")["text"] == "<h1>hi</h1>"
 
 
 def test_only_html_and_css_are_readable(api):

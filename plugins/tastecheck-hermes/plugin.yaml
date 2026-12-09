@@ -54,4 +54,4 @@ config_schema:
   files_allowed_roots:
     type: list
     default: []
-    description: "Absolute directories the read-only /files/root|list|stat|read endpoints (remote Desktop Taste Roll) may serve. Empty = any non-protected workspace under the gateway user's home (legacy; a warning is logged). The configured Hermes home, this plugin's data dir and ~/.ssh ~/.gnupg ~/.aws ~/.kube ~/.docker ~/.config are always refused."
+    description: "Absolute directories the read-only /files/root|list|stat|read endpoints (remote Desktop Taste Roll) may serve. Empty = any non-protected workspace under the gateway user's home (legacy; a warning is logged). The configured Hermes home, this plugin's data dir and protected credential/configuration locations are always refused."

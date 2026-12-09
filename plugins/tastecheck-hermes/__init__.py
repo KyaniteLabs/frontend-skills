@@ -390,11 +390,23 @@ _ENV_ALLOW = (
 )
 
 
-# Chrome's process-singleton socket path (user-data-dir + SingletonSocket) must fit a
-# Unix socket address (~104 bytes on macOS, 108 on Linux); a long TMPDIR makes the
-# CLI's profile dir blow the limit and Chrome dies before writing DevToolsActivePort.
-_TMP_BASE_MAX = 60    # longest parent TMPDIR used as-is
-CHILD_TMP_MAX = 80    # the child's TMPDIR (our per-run dir) never exceeds this
+# Chrome puts its process-singleton socket at
+# "<child TMPDIR>/org.chromium.Chromium.XXXXXX/SingletonSocket": 45 characters longer
+# than the child's TMPDIR, and it has to fit a Unix socket address (sun_path: 107
+# characters on Linux, 103 on macOS). A per-run directory adds 12 characters to its
+# base ("/tc-" + 8 random ones). MEASURED on Linux with the vendored CLI: the browser
+# launches while the child TMPDIR is at most 62 characters and aborts at 63
+# ("FATAL:process_singleton_posix.cc:315 Socket path too long"), so a parent TMPDIR of
+# at most 50 characters is used as-is and a longer one falls back to /tmp. The macOS
+# pair is the same arithmetic on its shorter socket address; it is not measured.
+def _tmp_limits(platform: str) -> Tuple[int, int]:
+    """(longest child TMPDIR, longest parent TMPDIR used as-is) on *platform*."""
+    socket_path_max = 103 if platform == "darwin" else 107
+    child = socket_path_max - 45
+    return child, child - 12
+
+
+CHILD_TMP_MAX, _TMP_BASE_MAX = _tmp_limits(sys.platform)    # (62, 50) on Linux
 
 
 def _short_tmp_base() -> str:

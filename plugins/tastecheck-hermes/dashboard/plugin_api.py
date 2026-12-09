@@ -42,6 +42,7 @@ in-app RENDERING, not to these retained evidence files. Delete the
 
 from __future__ import annotations
 
+import errno
 import importlib.util
 import logging
 import os
@@ -244,10 +245,10 @@ def roll_audit(req: RollAuditRequest) -> RollAuditResponse:
 #     resolve (symlinks followed) inside that root and outside every protected
 #     root;
 #   * only ``.html`` / ``.htm`` / ``.css`` files can be stat'ed or read, at
-#     most 4 MiB, read through ONE file descriptor opened without following a
-#     final symlink and re-verified (realpath of the fd, regular file, size)
-#     before any byte is returned; listings name files and directories only,
-#     never contents, skip hidden entries and stop at 2,000.
+#     most 4 MiB, read through ONE file descriptor opened component by
+#     component beneath the root without following any symlink, and verified
+#     (regular file, size) before any byte is returned; listings name files
+#     and directories only, never contents, skip hidden entries and stop at 2,000.
 # No writes, no other file types, no paths outside the workspace.
 # ---------------------------------------------------------------------------
 
@@ -356,24 +357,52 @@ def _confined(root: Path, rel: str) -> Path:
     return target
 
 
+_OPEN_FILE_FLAGS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+_OPEN_DIR_FLAGS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_DIRECTORY", 0)
+
+
+def _openat(dir_fd: int, name: str, flags: int) -> int:
+    """``open(name)`` relative to the directory descriptor *dir_fd*, which is closed
+    only when that open succeeds."""
+    fd = os.open(name, flags, dir_fd=dir_fd)
+    os.close(dir_fd)
+    return fd
+
+
+def _open_beneath(root: Path, target: Path) -> int:
+    """One read-only descriptor on ``target`` that no symlink can redirect.
+
+    Every component is opened relative to the descriptor of the directory before
+    it with ``O_NOFOLLOW``, so the result can only be an entry of a directory under
+    ``root``. A directory swapped for a symlink after the path check fails the open
+    (``ELOOP`` for the file, ``ENOTDIR`` for a directory component) instead of
+    opening what it points to; nothing is looked up by name a second time.
+    """
+    fd = os.open(str(root), _OPEN_DIR_FLAGS)
+    try:
+        *dirs, name = target.relative_to(root).parts
+        for part in dirs:
+            fd = _openat(fd, part, _OPEN_DIR_FLAGS)
+        file_fd = os.open(name, _OPEN_FILE_FLAGS, dir_fd=fd)
+    finally:
+        os.close(fd)
+    return file_fd
+
+
 def _read_pinned(root: Path, target: Path) -> Dict[str, Any]:
-    """Read through ONE fd: no final-symlink follow, verified to be a regular file
-    inside the root by the fd's own realpath, bounded read (a file that grows after
-    the size check is cut at the cap and refused)."""
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-    fd = os.open(str(target), flags)
+    """Read through ONE fd opened beneath the root without following any symlink
+    (``_open_beneath``), verified to be a regular file, bounded read (a file that
+    grows after the size check is cut at the cap and refused)."""
+    try:
+        fd = _open_beneath(root, target)
+    except OSError as exc:
+        if exc.errno in (errno.ELOOP, errno.ENOTDIR):
+            return _file_err("outside-workspace", "That path is outside the session workspace.")
+        raise
     try:
         st = os.fstat(fd)
         if not stat_mod.S_ISREG(st.st_mode):
             return _file_err("not-found", "No such file in the workspace.")
-        proc_fd = Path(f"/proc/self/fd/{fd}")
-        if proc_fd.exists():
-            real = Path(os.path.realpath(proc_fd))
-        else:
-            cur = os.stat(str(target))
-            real = target if (cur.st_dev, cur.st_ino) == (st.st_dev, st.st_ino) else Path("/")
-        if real != root and root not in real.parents:
-            return _file_err("outside-workspace", "That path is outside the session workspace.")
         if st.st_size > _MAX_READ:
             return _file_err("too-large", "File is larger than 4 MiB.")
         chunks, total = [], 0
