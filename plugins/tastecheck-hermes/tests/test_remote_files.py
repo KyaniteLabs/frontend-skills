@@ -186,6 +186,25 @@ def test_workspace_reached_through_a_symlinked_folder_reads_its_real_target(api)
     assert call(api, "stat", via_link, "src/app.css")["size"] == 13
 
 
+@pytest.mark.skipif(os.name == "nt" or not hasattr(os, "O_PATH"), reason="needs O_PATH")
+def test_the_walk_through_a_folder_needs_no_read_permission_on_it(api):
+    """Each directory on the way in is opened as a handle on the entry (O_PATH), not for
+    reading: a workspace under a folder the gateway user may only search still reads,
+    as before the descriptor walk. A listing still needs read permission on the listed
+    folder itself, which reading a directory always needed."""
+    ws = _ws(api)
+    ws.parent.chmod(0o111)                                                              # search only
+    (ws / "src").chmod(0o111)                                                           # search only
+    try:
+        assert call(api, "read", ws, "src/app.css")["text"] == "h1{color:red}"
+        assert call(api, "stat", ws, "src/app.css")["size"] == 13
+        assert call(api, "list", ws)["ok"] is True
+        assert call(api, "list", ws, "src")["error"] == "io-error"
+    finally:
+        (ws / "src").chmod(0o755)
+        ws.parent.chmod(0o755)
+
+
 @pytest.mark.skipif(os.name == "nt", reason="POSIX-only endpoints")
 def test_walk_beneath_refuses_a_swapped_ancestor_and_leaks_no_descriptor(api):
     ws = _ws(api)

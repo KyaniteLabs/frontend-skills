@@ -358,14 +358,28 @@ def _confined(root: Path, rel: str) -> Path:
 
 
 _OPEN_FILE_FLAGS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-_OPEN_DIR_FLAGS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_DIRECTORY", 0)
+_OPEN_LIST_FLAGS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_DIRECTORY", 0)
+# A directory on the way in is opened with O_PATH where the platform has it (Linux): a
+# handle on the entry itself that needs no read permission on the directory, only the
+# search permission every lookup already needs. O_NOFOLLOW stays, and _open_dir checks
+# the type, so a symlink is refused even where O_PATH opens the symlink itself.
+_OPEN_DIR_FLAGS = ((getattr(os, "O_PATH", None) or os.O_RDONLY)
+                   | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_DIRECTORY", 0))
 
 
-def _openat(dir_fd: int, name: str, flags: int) -> int:
-    """``open(name)`` relative to the directory descriptor *dir_fd*, which is closed
-    only when that open succeeds."""
+def _open_dir(dir_fd: Optional[int], name: str, flags: int = _OPEN_DIR_FLAGS) -> int:
+    """A descriptor on the directory ``name``, relative to the directory descriptor
+    *dir_fd* (``None``: an absolute path), which is closed only when that open succeeds.
+    ``O_NOFOLLOW`` refuses a symlink at the open (``ELOOP`` or ``ENOTDIR``)."""
     fd = os.open(name, flags, dir_fd=dir_fd)
-    os.close(dir_fd)
+    try:
+        if not stat_mod.S_ISDIR(os.fstat(fd).st_mode):
+            raise OSError(errno.ENOTDIR, "Not a directory", name)
+    except BaseException:
+        os.close(fd)
+        raise
+    if dir_fd is not None:
+        os.close(dir_fd)
     return fd
 
 
@@ -381,13 +395,13 @@ def _walk_beneath(root: Path, target: Path) -> tuple[int, str]:
     for the file, ``ENOTDIR`` for a directory component) instead of redirecting it to
     what the symlink points to. The caller closes the descriptor.
     """
-    fd = os.open(root.anchor, _OPEN_DIR_FLAGS)
+    fd = _open_dir(None, root.anchor)
     try:
         for part in root.parts[1:]:
-            fd = _openat(fd, part, _OPEN_DIR_FLAGS)
+            fd = _open_dir(fd, part)
         *dirs, name = target.relative_to(root).parts or (".",)
         for part in dirs:
-            fd = _openat(fd, part, _OPEN_DIR_FLAGS)
+            fd = _open_dir(fd, part)
     except BaseException:
         os.close(fd)
         raise
@@ -463,7 +477,7 @@ def _files_call(req: FilesRequest, op: str) -> Dict[str, Any]:
             if not target.is_dir():
                 return _file_err("not-found", "No such folder in the workspace.")
             try:
-                dir_fd = _open_beneath(root, target, _OPEN_DIR_FLAGS)
+                dir_fd = _open_beneath(root, target, _OPEN_LIST_FLAGS)
             except OSError as exc:
                 if refusal := _symlink_refusal(exc):
                     return refusal
