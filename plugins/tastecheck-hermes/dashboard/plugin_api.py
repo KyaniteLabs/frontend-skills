@@ -369,24 +369,48 @@ def _openat(dir_fd: int, name: str, flags: int) -> int:
     return fd
 
 
-def _open_beneath(root: Path, target: Path) -> int:
-    """One read-only descriptor on ``target`` that no symlink can redirect.
+def _walk_beneath(root: Path, target: Path) -> tuple[int, str]:
+    """``(dir_fd, name)``: the descriptor of ``target``'s directory and the last
+    component of ``target``. No step looks a path up by absolute name.
 
-    Every component is opened relative to the descriptor of the directory before
-    it with ``O_NOFOLLOW``, so the result can only be an entry of a directory under
-    ``root``. A directory swapped for a symlink after the path check fails the open
-    (``ELOOP`` for the file, ``ENOTDIR`` for a directory component) instead of
-    opening what it points to; nothing is looked up by name a second time.
+    ``root`` is resolved, so every component of it names a real directory. The walk
+    starts at ``/`` and opens each component of ``root``, then each directory of
+    ``target`` below it, relative to the descriptor of the directory before it with
+    ``O_NOFOLLOW``. A directory anywhere above the workspace that is renamed away and
+    replaced by a symlink after the path checks therefore fails the walk (``ELOOP``
+    for the file, ``ENOTDIR`` for a directory component) instead of redirecting it to
+    what the symlink points to. The caller closes the descriptor.
     """
-    fd = os.open(str(root), _OPEN_DIR_FLAGS)
+    fd = os.open(root.anchor, _OPEN_DIR_FLAGS)
     try:
-        *dirs, name = target.relative_to(root).parts
+        for part in root.parts[1:]:
+            fd = _openat(fd, part, _OPEN_DIR_FLAGS)
+        *dirs, name = target.relative_to(root).parts or (".",)
         for part in dirs:
             fd = _openat(fd, part, _OPEN_DIR_FLAGS)
-        file_fd = os.open(name, _OPEN_FILE_FLAGS, dir_fd=fd)
-    finally:
+    except BaseException:
         os.close(fd)
-    return file_fd
+        raise
+    return fd, name
+
+
+def _open_beneath(root: Path, target: Path, flags: int = _OPEN_FILE_FLAGS) -> int:
+    """One read-only descriptor on ``target``, reached through ``_walk_beneath``:
+    it can only be an entry of a directory under ``root``, and nothing is looked up
+    by name a second time."""
+    dir_fd, name = _walk_beneath(root, target)
+    try:
+        return os.open(name, flags, dir_fd=dir_fd)
+    finally:
+        os.close(dir_fd)
+
+
+def _symlink_refusal(exc: OSError) -> Optional[Dict[str, Any]]:
+    """The ``outside-workspace`` refusal when a walk or an open met a symlink where a
+    directory or a regular file was required; ``None`` for every other error."""
+    if exc.errno in (errno.ELOOP, errno.ENOTDIR):
+        return _file_err("outside-workspace", "That path is outside the session workspace.")
+    return None
 
 
 def _read_pinned(root: Path, target: Path) -> Dict[str, Any]:
@@ -396,8 +420,8 @@ def _read_pinned(root: Path, target: Path) -> Dict[str, Any]:
     try:
         fd = _open_beneath(root, target)
     except OSError as exc:
-        if exc.errno in (errno.ELOOP, errno.ENOTDIR):
-            return _file_err("outside-workspace", "That path is outside the session workspace.")
+        if refusal := _symlink_refusal(exc):
+            return refusal
         raise
     try:
         st = os.fstat(fd)
@@ -438,32 +462,54 @@ def _files_call(req: FilesRequest, op: str) -> Dict[str, Any]:
         if op == "list":
             if not target.is_dir():
                 return _file_err("not-found", "No such folder in the workspace.")
+            try:
+                dir_fd = _open_beneath(root, target, _OPEN_DIR_FLAGS)
+            except OSError as exc:
+                if refusal := _symlink_refusal(exc):
+                    return refusal
+                raise
             entries = []
             truncated = False
-            with os.scandir(target) as it:
-                for child in it:
-                    if child.name.startswith("."):
-                        continue
-                    try:
-                        is_dir = child.is_dir()
-                    except OSError:
-                        continue
-                    if not is_dir and not child.name.lower().endswith(_FILE_EXTS):
-                        continue
-                    if len(entries) >= _MAX_LIST:
-                        truncated = True
-                        break
-                    entries.append({"name": child.name, "isDirectory": is_dir})
+            try:
+                # scandir(fd) leaves the descriptor open; it is closed here.
+                with os.scandir(dir_fd) as it:
+                    for child in it:
+                        if child.name.startswith("."):
+                            continue
+                        try:
+                            is_dir = child.is_dir()
+                        except OSError:
+                            continue
+                        if not is_dir and not child.name.lower().endswith(_FILE_EXTS):
+                            continue
+                        if len(entries) >= _MAX_LIST:
+                            truncated = True
+                            break
+                        entries.append({"name": child.name, "isDirectory": is_dir})
+            finally:
+                os.close(dir_fd)
             entries.sort(key=lambda e: e["name"])
             return {"ok": True, "entries": entries, "truncated": truncated}
         if op == "stat":
-            if not target.exists():
+            try:
+                dir_fd, name = _walk_beneath(root, target)
+                try:
+                    # No follow: the entry itself must not be a symlink either.
+                    st = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
+                finally:
+                    os.close(dir_fd)
+            except FileNotFoundError:
                 return {"ok": True, "exists": False}
-            if target.is_dir():
+            except OSError as exc:
+                if refusal := _symlink_refusal(exc):
+                    return refusal
+                raise
+            if stat_mod.S_ISLNK(st.st_mode):
+                return _file_err("outside-workspace", "That path is outside the session workspace.")
+            if stat_mod.S_ISDIR(st.st_mode):
                 return {"ok": True, "exists": True, "isDirectory": True}
             if not target.name.lower().endswith(_FILE_EXTS):
                 return _file_err("refused", "Taste Roll reads only HTML and CSS files.")
-            st = target.stat()
             return {"ok": True, "exists": True, "isDirectory": False,
                     "mtimeMs": int(st.st_mtime * 1000), "size": st.st_size}
         if op == "read":

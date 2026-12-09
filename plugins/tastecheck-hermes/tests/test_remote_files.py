@@ -102,6 +102,150 @@ def test_read_refuses_a_directory_swapped_for_a_symlink_after_the_path_check(api
     assert call(api, "read", ws, "index.html")["text"] == "<h1>hi</h1>"
 
 
+def _swap_for_symlink(directory: Path, replacement: Path) -> Path:
+    """Rename ``directory`` out of the way and put a symlink to ``replacement`` at its
+    path. Returns the renamed directory."""
+    moved = directory.with_name(directory.name + "-moved")
+    directory.rename(moved)
+    os.symlink(replacement, directory)
+    return moved
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX-only endpoints")
+def test_stat_refuses_a_file_swapped_for_a_symlink_after_the_path_check(api, monkeypatch):
+    """``stat`` looks the entry up relative to its directory without following a
+    symlink: a file replaced by one after the path check is refused, not measured."""
+    ws = _ws(api)
+    secret = api.HOME.parent / "outside.html"
+    secret.write_text("private", encoding="utf-8")
+    real_confined = api._confined
+
+    def swap_after_the_path_checks(root, rel):
+        target = real_confined(root, rel)
+        os.rename(ws / "index.html", ws / "index-moved.html")
+        os.symlink(secret, ws / "index.html")
+        return target
+
+    monkeypatch.setattr(api, "_confined", swap_after_the_path_checks)
+    assert call(api, "stat", ws, "index.html")["error"] == "outside-workspace"
+
+
+def _free_fds(count: int = 8) -> list:
+    """The descriptor numbers the next ``count`` opens get. POSIX hands out the lowest
+    free numbers, so the list changes when a call leaves a descriptor open."""
+    fds = [os.open(os.devnull, os.O_RDONLY) for _ in range(count)]
+    for fd in fds:
+        os.close(fd)
+    return fds
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX-only endpoints")
+@pytest.mark.parametrize("ancestor", ["work", "home", "site"])
+@pytest.mark.parametrize("op,path", [("read", "index.html"), ("list", ""), ("stat", "index.html")])
+def test_ancestor_swapped_for_a_symlink_after_the_path_check_is_refused(api, monkeypatch, ancestor, op, path):
+    """The root used to be opened by absolute path, which follows a symlink in any
+    directory above the workspace. One replaced after the path checks redirected the
+    open, and the file of the same name outside the workspace was read. The root is
+    now reached from ``/`` component by component with O_NOFOLLOW, so the walk fails
+    at the swapped directory, for every operation."""
+    ws = _ws(api)
+    swapped = ws.parent if ancestor == "work" else api.HOME if ancestor == "home" else ws
+    # The same path below the swapped ancestor, outside the home.
+    mirror = api.HOME.parent / "outside" / ancestor / ws.relative_to(swapped)
+    mirror.mkdir(parents=True)
+    (mirror / "index.html").write_text("private", encoding="utf-8")
+    real_confined = api._confined
+
+    def swap_after_the_path_checks(root, rel):
+        target = real_confined(root, rel)
+        _swap_for_symlink(swapped, api.HOME.parent / "outside" / ancestor)
+        return target
+
+    monkeypatch.setattr(api, "_confined", swap_after_the_path_checks)
+    res = call(api, op, ws, path)
+    assert res["ok"] is False and res["error"] == "outside-workspace", res
+    assert "private" not in str(res)
+    # With the directory back in place, ordinary in-workspace calls work again.
+    os.unlink(swapped)
+    swapped.with_name(swapped.name + "-moved").rename(swapped)
+    monkeypatch.setattr(api, "_confined", real_confined)
+    assert call(api, "read", ws, "index.html")["text"] == "<h1>hi</h1>"
+    assert [e["name"] for e in call(api, "list", ws)["entries"]] == ["index.html", "node_modules", "src"]
+    assert call(api, "stat", ws, "index.html")["size"] == 11
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX-only endpoints")
+def test_workspace_reached_through_a_symlinked_folder_reads_its_real_target(api):
+    """A directory above the workspace that has been a symlink all along is not a
+    swap: the root is resolved first and the walk takes the real path."""
+    ws = _ws(api)
+    os.symlink(ws.parent, api.HOME / "link-to-work")
+    via_link = api.HOME / "link-to-work" / "site"
+    assert call(api, "read", via_link, "index.html")["text"] == "<h1>hi</h1>"
+    assert call(api, "list", via_link)["ok"]
+    assert call(api, "stat", via_link, "src/app.css")["size"] == 13
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX-only endpoints")
+def test_walk_beneath_refuses_a_swapped_ancestor_and_leaks_no_descriptor(api):
+    ws = _ws(api)
+    root = api._workspace_root(str(ws))
+    target = api._confined(root, "src/app.css")
+    before = _free_fds()
+    _swap_for_symlink(ws.parent, api.HOME.parent / "outside")
+    with pytest.raises(OSError) as refused:
+        api._walk_beneath(root, target)
+    assert api._symlink_refusal(refused.value)["error"] == "outside-workspace"
+    assert _free_fds() == before
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX-only endpoints")
+def test_files_calls_leak_no_descriptor(api):
+    """Every operation opens directory descriptors on the way in; each is closed on
+    the way out, on refusals too."""
+    ws = _ws(api)
+    call(api, "list", ws)
+    before = _free_fds()
+    for _ in range(3):
+        for op, path in (("list", ""), ("list", "src"), ("list", "gone"), ("stat", ""),
+                         ("stat", "index.html"), ("stat", "gone.html"), ("read", "index.html"),
+                         ("read", "gone.html"), ("read", "src")):
+            call(api, op, ws, path)
+        assert _free_fds() == before
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX-only endpoints")
+def test_after_the_walk_no_operation_looks_the_path_up_again(api, monkeypatch):
+    """The walk ends with a descriptor on the verified directory. From there every
+    operation works relative to that descriptor, so a directory above the workspace
+    that is swapped at that moment changes nothing: the listing, the stat and the
+    read still answer for the verified workspace, not for the swap's target."""
+    ws = _ws(api)
+    mirror = api.HOME.parent / "outside" / "work" / "site"
+    mirror.mkdir(parents=True)
+    (mirror / "index.html").write_text("private", encoding="utf-8")
+    (mirror / "leaked.html").write_text("private", encoding="utf-8")
+    real_walk = api._walk_beneath
+
+    def walk_then_swap(root, target):
+        held = real_walk(root, target)
+        _swap_for_symlink(ws.parent, api.HOME.parent / "outside" / "work")
+        return held
+
+    def back_in_place():
+        os.unlink(ws.parent)
+        ws.parent.with_name(ws.parent.name + "-moved").rename(ws.parent)
+
+    monkeypatch.setattr(api, "_walk_beneath", walk_then_swap)
+    listed = call(api, "list", ws)
+    assert [e["name"] for e in listed["entries"]] == ["index.html", "node_modules", "src"]
+    back_in_place()
+    assert call(api, "stat", ws, "index.html")["size"] == 11
+    back_in_place()
+    assert call(api, "read", ws, "index.html")["text"] == "<h1>hi</h1>"
+    back_in_place()
+
+
 def test_only_html_and_css_are_readable(api):
     ws = _ws(api)
     assert call(api, "read", ws, "secret.env")["error"] == "refused"
