@@ -240,19 +240,21 @@ def test_per_run_tmpdir_is_created_under_a_base_the_browser_can_launch_from(
                         lambda path: True if path in {parent, "/tmp"} else real_isdir(path))
     real_mkdtemp, requested = plugin.tempfile.mkdtemp, []
 
-    def record_then_create_somewhere_real(*args, **kwargs):
+    def record_then_create_under_real_tmp(*args, **kwargs):
         requested.append(kwargs.get("dir"))    # the base the plugin chose is what is under test
-        kwargs.pop("dir", None)                # the stand-in parent does not exist
+        kwargs["dir"] = "/tmp"                 # the stand-in parent does not exist
         return real_mkdtemp(*args, **kwargs)
 
-    monkeypatch.setattr(plugin.tempfile, "mkdtemp", record_then_create_somewhere_real)
+    monkeypatch.setattr(plugin.tempfile, "mkdtemp", record_then_create_under_real_tmp)
     marker = tmp_path / "child-tmpdir.txt"
     fake_cli(f"open({str(marker)!r}, 'w').write(os.environ['TMPDIR']); print('1.0')")
     res = plugin.run_tastecheck(["--version"])
     assert res["ok"], res
-    assert requested[0] == (parent if expected_base == "parent" else "/tmp")
-    child = marker.read_text()
-    assert len(child) <= plugin.CHILD_TMP_MAX, child
+    # Exactly one directory, under the base the guard chose: the too-long safety net never fired.
+    assert requested == [parent if expected_base == "parent" else "/tmp"]
+    child = Path(marker.read_text())
+    assert child.parent == Path("/tmp") and child.name.startswith("tc-")
+    assert not child.exists(), "the child's TMPDIR must be removed after the run"
 
 
 # --- confined server: data files only from the page's own directory -------------
