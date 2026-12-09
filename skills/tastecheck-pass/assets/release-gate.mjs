@@ -767,6 +767,9 @@ function observationItemStatus(item, check, label, errors) {
       const computedRatio = (lighter + 0.05) / (darker + 0.05);
       const minimum = pair.kind === "body" ? 4.5 : 3;
       if (computedRatio < minimum) passed = false;
+      if (computedRatio < minimum) {
+        errors.push(`${pairLabel} computed contrast ${computedRatio.toFixed(2)}:1 is below the WCAG AA minimum ${minimum}:1`);
+      }
       // The declared ratio is a claim; the colors are the measurement. They must agree.
       if (Math.abs(pair.ratio - computedRatio) > CONTRAST_RATIO_TOLERANCE) {
         errors.push(`${pairLabel}.ratio ${pair.ratio} disagrees with the ratio computed from its colors (${computedRatio.toFixed(2)}); tolerance ±${CONTRAST_RATIO_TOLERANCE}`);
