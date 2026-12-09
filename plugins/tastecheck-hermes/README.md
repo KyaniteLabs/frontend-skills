@@ -123,6 +123,10 @@ Settings are type-checked: a string `"false"` is false, a non-numeric timeout fa
 
 `SHIP` is returned **only** when the CLI exited 0 AND evidence for *this run's exact target* passes the **closed evidence schema** AND (local pages) the page bytes did not change while the audit ran AND the SHIP was recorded in the ledger. The schema: every required named probe row is present (`coldLoad consoleCold keyboard reflow320 zoom400 tapTargets contrast resources leaks templateSlop`, plus any probe the vendored driver marks required), every status is one of `pass fail warn not_run n/a`, no row failed, no required row is `not_run`, `holdReasons` is an empty list of strings, and the run's own `evidence.json` agrees on verdict and target. No parseable evidence, a missing or foreign target identity, an incomplete or contradictory SHIP, a tool/process error, a timeout, an artifact that changed while the verdict was being recorded, or a ledger write failure are all **HOLD** to the caller and ERROR in the ledger. The result always carries the outcome the ledger holds, plus separate `execution` (completed \| timeout \| failed), `evidence` (valid \| invalid \| missing) and `persistence` (recorded \| failed) states.
 
+## Want it set up for you?
+
+KyaniteLabs installs and configures Hermes Agent setups for a fixed price: <https://kyanitelabs.tech/hermes-setup>
+
 ## Tests
 
 ```bash
